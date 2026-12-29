@@ -22,7 +22,9 @@ public final class Policy {
                             String extraBlocked, String ownPackage, boolean passwordField) {
         if (a == null) return V.BLOCK;
         if (pkg == null || pkg.trim().isEmpty()) return V.BLOCK;      // nothing readable in front
-        if (pkg.equals(ownPackage)) return V.BLOCK;                    // never read our own UI
+        if (pkg.equals(ownPackage) && !Action.OPEN_APP.equals(a.type)) {
+            return V.BLOCK;                                            // never read our own UI
+        }
         if (SafetyPolicy.isBlockedPackage(pkg, extraBlocked)) return V.BLOCK;
         if (passwordField && Action.TYPE_TEXT.equals(a.type)) return V.BLOCK;
 
@@ -51,7 +53,10 @@ public final class Policy {
     /** A sentence he can read, for the confirmation window. */
     public static String explain(Action a, String pkg, String label) {
         StringBuilder b = new StringBuilder();
-        if (Action.OPEN_APP.equals(a.type)) b.append("هفتح تطبيق: ").append(a.app);
+        if (Action.OPEN_APP.equals(a.type)) {
+            b.append("هفتح تطبيق ").append(a.app);
+            return b.toString();                     // the app is already named; no second line
+        }
         else if (Action.TAP_TEXT.equals(a.type)) b.append("هدوس على: ").append(label.isEmpty() ? a.text : label);
         else if (Action.TYPE_TEXT.equals(a.type)) b.append("هكتب: ").append(a.text);
         else if (Action.SCROLL.equals(a.type)) b.append("هنزل في الشاشة");

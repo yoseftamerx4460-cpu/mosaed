@@ -46,8 +46,8 @@ final class Gate {
 
         ScreenModel.Snapshot s = ScreenModel.read(svc);
         if (s.pkg.isEmpty()) return new Outcome("blocked", "مش قادر أقرا الشاشة");
-        if (s.pkg.equals(svc.getPackageName())) {
-            return new Outcome("blocked", "مساعد مش هيقرا شاشته هو");
+        if (s.pkg.equals(svc.getPackageName()) && !Action.OPEN_APP.equals(a.type)) {
+            return new Outcome("blocked", "مش هقرا شاشة مساعد نفسه. روح للتطبيق التاني الأول.");
         }
 
         String label = labelFor(a, s);
@@ -59,7 +59,7 @@ final class Gate {
 
         Policy.V v = Policy.verdict(a, s.pkg, label, scope, extraBlocked, svc.getPackageName(), passwordField);
         if (v == Policy.V.BLOCK) {
-            String why = passwordField ? "خانة كلمة سر: مش هكتب فيها"
+            String why = passwordField ? "دي خانة كلمة سر، ومش هكتب فيها"
                     : SafetyPolicy.isBlockedPackage(s.pkg, extraBlocked) ? SafetyPolicy.blockedReason(s.pkg)
                     : "الخطوة دي ممنوعة";
             return new Outcome("blocked", why);
@@ -93,27 +93,27 @@ final class Gate {
                 AccessibilityNodeInfo hit = targetNode(a, s) == null ? null : targetNode(a, s).info;
                 if (hit == null) hit = findByLabel(s, a.text);
                 if (hit == null) hit = findByLabel(s, a.label);
-                if (hit == null) return new Outcome("failed", "مش لاقي " + (a.label.isEmpty() ? a.text : a.label));
+                if (hit == null) return new Outcome("failed", "مش لاقي حاجة اسمها " + (a.label.isEmpty() ? a.text : a.label));
                 AccessibilityNodeInfo clickable = clickableAncestor(hit);
                 if (clickable == null) return new Outcome("failed", "العنصر مش قابل للضغط");
                 boolean ok = clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-                if (!ok) return new Outcome("failed", "الضغط فشل");
+                if (!ok) return new Outcome("failed", "الضغط على العنصر فشل");
                 return changed(before) ? new Outcome("ok", "دوست") : new Outcome("no_effect", "دوست والشاشة ما اتغيرتش");
             }
             if (Action.TYPE_TEXT.equals(a.type)) {
                 ScreenModel.Node target = targetNode(a, s);
                 AccessibilityNodeInfo field = target != null ? target.info : findEditable(s);
-                if (field == null) return new Outcome("failed", "مفيش خانة كتابة");
-                if (field.isPassword()) return new Outcome("blocked", "خانة كلمة سر: مش هكتب فيها");
+                if (field == null) return new Outcome("failed", "مفيش خانة كتابة ظاهرة على الشاشة");
+                if (field.isPassword()) return new Outcome("blocked", "دي خانة كلمة سر، ومش هكتب فيها");
                 Bundle args = new Bundle();
                 args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, a.text);
                 boolean ok = field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
-                if (!ok) return new Outcome("failed", "الكتابة فشلت");
+                if (!ok) return new Outcome("failed", "الكتابة في الخانة فشلت");
                 return changed(before) ? new Outcome("ok", "كتبت") : new Outcome("no_effect", "كتبت والشاشة ما اتغيرتش");
             }
             if (Action.SCROLL.equals(a.type)) {
                 AccessibilityNodeInfo scrollable = findScrollable(s);
-                if (scrollable == null) return new Outcome("failed", "مفيش حاجة تتنزل");
+                if (scrollable == null) return new Outcome("failed", "الشاشة دي مفيش فيها حاجة تتنزل");
                 scrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
                 return changed(before) ? new Outcome("ok", "نزلت") : new Outcome("no_effect", "النزول ما عملش حاجة");
             }
@@ -121,8 +121,8 @@ final class Gate {
             if (Action.HOME.equals(a.type)) { svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME); return new Outcome("ok", "روحت للرئيسية"); }
             if (Action.WAIT.equals(a.type)) { sleep(a.ms); return new Outcome("ok", "استنيت"); }
             if (Action.SAY.equals(a.type) || Action.DONE.equals(a.type)) return new Outcome("ok", a.message);
-            if (Action.REFUSE.equals(a.type)) return new Outcome("blocked", a.message.isEmpty() ? "مش هعمل كده" : a.message);
-            return new Outcome("failed", "خطوة مش معروفة");
+            if (Action.REFUSE.equals(a.type)) return new Outcome("blocked", a.message.isEmpty() ? "مش هعمل الخطوة دي" : a.message);
+            return new Outcome("failed", "خطوة مش معروفة، فوقفت");
         } catch (Exception e) {
             return new Outcome("failed", "خطأ: " + e.getMessage());
         }

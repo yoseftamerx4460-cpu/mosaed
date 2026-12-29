@@ -17,6 +17,14 @@
             android:textSize="16sp"
             android:text="@string/status_ready" />
 
+        <TextView
+            android:id="@+id/cpuLine"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingBottom="8dp"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
         <Button
             android:id="@+id/btnAccess"
             android:layout_width="match_parent"

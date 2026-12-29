@@ -50,7 +50,11 @@ public class AgentService extends AccessibilityService {
     private static final long MAX_TASK_MS = TaskClock.MAX_TASK_MS;
     private static final int HISTORY_LEN = 4;
 
-    public interface Listener { void onStatus(String text); }
+    public interface Listener {
+        void onStatus(String text);
+        /** Diagnostic only, so the main line stays a sentence he can read. */
+        default void onCpu(long millis) { }
+    }
 
     private static volatile AgentService instance;
     private static volatile Listener listener;
@@ -155,7 +159,6 @@ public class AgentService extends AccessibilityService {
             Prefs prefs = Prefs.get(this);
             Scope scope = scopeFor(command);
             ActionLog.append(this, "task", "scope", command, scope.describe(), 0);
-            publish("النطاق: " + scope.describe());
 
             Action local = LocalRules.decide(command);
             if (local != null) {
@@ -170,7 +173,9 @@ public class AgentService extends AccessibilityService {
         }
         long used = cpuStart < 0 ? -1 : CpuMeter.selfCpuMs() - cpuStart;
         ActionLog.append(this, "task", "end", command, outcome, used);
-        publish(outcome + (used >= 0 ? " (CPU " + used + " مللي ثانية)" : ""));
+        publish(outcome);
+        Listener l = listener;
+        if (l != null && used >= 0) l.onCpu(used);
         Tts.speak(this, outcome);
     }
 
@@ -187,10 +192,10 @@ public class AgentService extends AccessibilityService {
 
     private String runModelLoop(String command, Scope scope, Prefs prefs) throws Exception {
         if (prefs.endpoint().isEmpty()) {
-            return "مفيش خادم متظبط. افتح الإعدادات وحط العنوان، أو استخدم أمر بسيط زي: افتح يوتيوب";
+            return "مفيش خادم متظبط، فالأوامر اللي محتاجة فهم مش هتشتغل. حط عنوان الخادم في الإعدادات، أو استخدم أمر بسيط زي: افتح يوتيوب";
         }
         if (prefs.wifiOnly() && !onWifi()) {
-            return "الإعدادات بتقول اشتغل على الواي فاي بس، والواي فاي مش متوصل";
+            return "الإعدادات بتقول اشتغل على الواي فاي بس، والواي فاي مش متوصل دلوقتي";
         }
 
         String taskId = UUID.randomUUID().toString();
@@ -199,7 +204,7 @@ public class AgentService extends AccessibilityService {
         String lastKey = "";
         int repeats = 0;
         int seq = 0;
-        String last = "مش عارف أكمل";
+        String last = "مش عارف أكمل، فوقفت";
 
         // Plan first: the scope and, if needed, one researched fact - before any screen leaves.
         try {
@@ -207,7 +212,7 @@ public class AgentService extends AccessibilityService {
             String digest = MiniJson.str(MiniJson.parseObject(planBody), "digest");
             if (!digest.isEmpty()) {
                 ActionLog.append(this, "plan", "lookup", command, digest, 0);
-                publish("بحثت الأول: " + (digest.length() > 200 ? digest.substring(0, 200) + "…" : digest));
+                publish("ببحث عن المعلومة اللي محتاجها الأول");
             }
         } catch (Exception e) {
             ActionLog.append(this, "plan", "skip", command, "plan failed: " + e.getMessage(), 0);
@@ -217,11 +222,11 @@ public class AgentService extends AccessibilityService {
             if (stopped(started)) return "وقفت";
             ScreenModel.Snapshot s = ScreenModel.read(this);
             if (s.pkg.isEmpty()) return "مش قادر أقرا الشاشة";
-            if (s.pkg.equals(getPackageName())) return "مساعد مش هيقرا شاشته هو";
+            if (s.pkg.equals(getPackageName())) return "روح للتطبيق اللي عايز أشتغل فيه الأول";
             if (SafetyPolicy.isBlockedPackage(s.pkg, prefs.extraBlocked())) {
                 return SafetyPolicy.blockedReason(s.pkg);
             }
-            if (s.truncated) publish("الشاشة طويلة، هبعت أول " + ScreenModel.MAX_NODES + " عنصر");
+            if (s.truncated) publish("الشاشة فيها عناصر كتير، هشتغل على أهمها");
 
             seq++;
             String body = Backend.act(prefs, taskId, seq, s.hash, command, history, s.text);
@@ -229,12 +234,12 @@ public class AgentService extends AccessibilityService {
 
             if (reply.seq != seq || !reply.screenHash.equals(s.hash)) {
                 ActionLog.append(this, "model", "stale", "", "seq/hash mismatch", 0);
-                return "الرد مش مطابق للشاشة، وقفت";
+                return "الرد مش مطابق للشاشة اللي قدامي، فوقفت";
             }
             Action a = reply.action;
             if (a.id >= 0 && !s.hasLabel(a.id, a.label)) {
                 ActionLog.append(this, "model", a.type, a.targetWords(), "label mismatch", 0);
-                return "الموديل أشار لعنصر مش موجود، وقفت";
+                return "الموديل أشار لعنصر مش موجود على الشاشة، فوقفت";
             }
 
             Gate.Outcome o = gate.execute(a, scope, prefs.extraBlocked());
@@ -248,7 +253,7 @@ public class AgentService extends AccessibilityService {
             last = o.detail.isEmpty() ? o.status : o.detail;
 
             if ("blocked".equals(o.status) || "denied".equals(o.status) || "stale".equals(o.status)) break;
-            if (repeats >= 1) { last = "الخطوة ما عملتش حاجة مرتين، وقفت"; break; }
+            if (repeats >= 1) { last = "نفس الخطوة ما عملتش حاجة مرتين، فوقفت"; break; }
             if (Action.DONE.equals(a.type) || Action.REFUSE.equals(a.type) || Action.SAY.equals(a.type)) break;
             sleep(300);
         }

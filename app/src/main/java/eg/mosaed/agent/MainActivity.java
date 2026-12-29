@@ -28,6 +28,7 @@ public class MainActivity extends Activity implements AgentService.Listener {
 
     private TextView status;
     private TextView preview;
+    private TextView cpuLine;
     private TextView banner;
     private EditText command;
     private EditText endpoint;
@@ -48,6 +49,7 @@ public class MainActivity extends Activity implements AgentService.Listener {
 
         status = (TextView) findViewById(R.id.status);
         preview = (TextView) findViewById(R.id.preview);
+        cpuLine = (TextView) findViewById(R.id.cpuLine);
         banner = (TextView) findViewById(R.id.listeningBanner);
         btnStopListening = (Button) findViewById(R.id.btnStopListening);
         command = (EditText) findViewById(R.id.command);
@@ -84,7 +86,7 @@ public class MainActivity extends Activity implements AgentService.Listener {
                 prefs.setToken(token.getText().toString());
                 prefs.setWifiOnly(wifiOnly.isChecked());
                 prefs.setExtraBlocked(extraBlocked.getText().toString());
-                Toast.makeText(MainActivity.this, "اتحفظ", Toast.LENGTH_SHORT).show();
+                Toast.makeText(MainActivity.this, "الإعدادات اتحفظت", Toast.LENGTH_SHORT).show();
             }
         });
         findViewById(R.id.btnLog).setOnClickListener(new View.OnClickListener() {
@@ -120,9 +122,21 @@ public class MainActivity extends Activity implements AgentService.Listener {
         });
     }
 
+    @Override public void onCpu(final long millis) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (cpuLine != null) {
+                    cpuLine.setText("استهلاك المعالج في المهمة: " + millis + " مللي ثانية");
+                    cpuLine.setVisibility(View.VISIBLE);
+                }
+            }
+        });
+    }
+
     private void refreshStatus() {
         boolean on = accessibilityEnabled();
         status.setText(on ? getString(R.string.status_ready) : getString(R.string.status_no_service));
+        if (cpuLine != null) { cpuLine.setText(""); cpuLine.setVisibility(View.GONE); }
         preview.setText("");
     }
 
@@ -285,13 +299,14 @@ public class MainActivity extends Activity implements AgentService.Listener {
 
     private void run(String cmd) {
         String c = cmd == null ? "" : cmd.trim();
-        if (c.isEmpty()) { Toast.makeText(this, "اكتب أمر الأول", Toast.LENGTH_SHORT).show(); return; }
+        if (c.isEmpty()) { Toast.makeText(this, "اكتب الأمر الأول", Toast.LENGTH_SHORT).show(); return; }
         if (!accessibilityEnabled()) {
             Toast.makeText(this, R.string.permission_needed, Toast.LENGTH_LONG).show();
             startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
             return;
         }
         status.setText("بدأت: " + c);
+        if (cpuLine != null) { cpuLine.setText(""); cpuLine.setVisibility(View.GONE); }
         Intent i = new Intent(this, AgentService.class);
         i.setAction(AgentService.ACTION_COMMAND);
         i.putExtra(AgentService.EXTRA_COMMAND, c);

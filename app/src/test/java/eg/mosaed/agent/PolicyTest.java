@@ -30,6 +30,13 @@ public class PolicyTest {
         assertEquals(Policy.V.BLOCK, v(Action.back(), OWN, "", openYoutube()));
     }
 
+    @Test public void openingAnAppStillWorksWhileOurOwnScreenIsInFront() {
+        // He types the command in our app, so our app is what is on screen. Opening another
+        // app reads nothing of ours, so it is allowed; everything else about our screen is not.
+        assertEquals(Policy.V.ALLOW, v(Action.openApp(YT), OWN, "", openYoutube()));
+        assertEquals(Policy.V.BLOCK, v(Action.tapNode(1, "بحث"), OWN, "بحث", openYoutube()));
+    }
+
     @Test public void bankingIsBlockedNoMatterTheCommand() {
         assertEquals(Policy.V.BLOCK, v(Action.tapNode(3, "تحويل"), BANK, "تحويل", openYoutube()));
         assertEquals(Policy.V.BLOCK, v(Action.openApp(BANK), YT, "", openYoutube()));
