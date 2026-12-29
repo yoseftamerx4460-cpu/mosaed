@@ -45,7 +45,7 @@ public class AgentService extends AccessibilityService {
     private static final String CHANNEL_ID = "task";
     private static final int NOTIFICATION_ID = 42;
     private static final int MAX_STEPS = 8;
-    private static final long MAX_TASK_MS = 90_000L;
+    private static final long MAX_TASK_MS = 150_000L;
 
     /** MainActivity listens here so it never has to poll. */
     public interface Listener { void onStatus(String text); }
@@ -177,7 +177,13 @@ public class AgentService extends AccessibilityService {
             }
             String screen = ScreenText.format(nodes);
             publish("الشاشة اللي هتتبعت (نص بس):\n" + preview(screen));
-            Action action = ActionParser.parse(Backend.ask(prefs, command, screen));
+            String reply = Backend.ask(prefs, command, screen);
+            String looked = ActionParser.traceSummary(reply);
+            if (!looked.isEmpty()) {
+                ActionLog.append(this, "lookup", "lookup", looked, "researched before acting", 0);
+                publish("بحثت عن: " + looked);
+            }
+            Action action = ActionParser.parse(reply);
             ActionLog.append(this, "model", action.type, action.targetWords(), "asked", 0);
 
             String why = SafetyPolicy.confirmationNeeded(action, command, screen);

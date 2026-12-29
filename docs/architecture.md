@@ -13,6 +13,7 @@ MainActivity  --startService(ACTION_COMMAND)-->  AgentService
                      LocalRules ("افتح يوتيوب")  --> one action, done, no network
                                                     |
                      otherwise: Backend (our Worker) --> one action
+                                (may look one thing up first, and log it)
                                                     |
                      SafetyPolicy: blocked app? money/send/delete? --> confirm dialog
                                                     |

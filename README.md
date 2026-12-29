@@ -21,6 +21,9 @@ inside it.
 * **أي أمر تاني** بيروح لخادمنا (Worker صغير إحنا كاتبينه في `backend/`)، والخادم هو الوحيد
   اللي شايل مفتاح الموديل. بيرجع خطوة واحدة، التطبيق ينفذها، وبعدها يبعت الشاشة الجديدة
   وياخد الخطوة اللي بعدها. أقصى عدد خطوات 8.
+* **بحث قبل ما يتصرف:** لو الأمر محتاج معلومة مش على الشاشة (سعر، موعد، نتيجة، معنى)،
+  الخادم بيعمل بحث واحد بس، يقرا أهم النتائج، وبعدها ينفذ. البحث بيظهر في السجل بسؤاله
+  ومصدره. مفيش بحث في الخلفية، وواحد لكل مهمة. التفاصيل في `docs/research.md`.
 * **إدخال بالصوت:** زرار «اتكلم» بيفتح محرك الكلام العربي في التليفون (`ar-EG`)، وبعدها
   بينفذ اللي اتقال.
 
@@ -75,6 +78,10 @@ inside it.
 
 * **Local commands, no network:** `افتح <app>` · `اضغط <text>` · `اكتب <text>` · `انزل` ·
   `اطلع` · `ارجع` · `الرئيسية` · `بطل`.
+* **It looks things up instead of guessing:** when the model needs a fact that is not on the
+  screen, the Worker runs one search (Wikipedia by default; Tavily or Serper if a key is set),
+  reads a short digest, then answers with the real action. One lookup per task, logged with
+  its sources, never in the background. See `docs/research.md`.
 * **Anything else** goes to our own small Worker (`backend/`), which is the only place that
   holds the model key. It returns one action, the phone executes it, sends the new screen,
   and gets the next step. Hard cap: 8 steps.

@@ -30,7 +30,7 @@ final class Backend {
         try {
             c = (HttpURLConnection) new URL(endpoint).openConnection();
             c.setConnectTimeout(8000);
-            c.setReadTimeout(20000);
+            c.setReadTimeout(35000);
             c.setRequestMethod("POST");
             c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             if (token != null && !token.trim().isEmpty()) c.setRequestProperty("X-Mosaed-Token", token.trim());
