@@ -65,7 +65,7 @@ final class Gate {
             return new Outcome("blocked", why);
         }
         if (v == Policy.V.CONFIRM) {
-            boolean ok = approver.ask("تأكيد مطلوب", Policy.explain(a, s.pkg, label));
+            boolean ok = approver.ask("تأكيد مطلوب", Policy.explain(a, appName(s.pkg), label));
             if (!ok) return new Outcome("denied", "اتلغى");
             ScreenModel.Snapshot now = ScreenModel.read(svc);
             if (!now.hash.equals(s.hash)) return new Outcome("stale", "الشاشة اتغيرت، مش هنفذ");
@@ -201,6 +201,17 @@ final class Gate {
             if (n.scrollable) return n.info;
         }
         return null;
+    }
+
+    /** The name he knows the app by, for the confirmation window. */
+    private String appName(String pkg) {
+        try {
+            android.content.pm.ApplicationInfo ai = svc.getPackageManager().getApplicationInfo(pkg, 0);
+            String label = String.valueOf(svc.getPackageManager().getApplicationLabel(ai));
+            return label == null || label.trim().isEmpty() ? pkg : label;
+        } catch (Exception e) {
+            return pkg;
+        }
     }
 
     /** Apps by launcher intent, so no QUERY_ALL_PACKAGES permission is needed. */

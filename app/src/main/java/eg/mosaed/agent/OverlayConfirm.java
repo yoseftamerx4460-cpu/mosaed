@@ -26,7 +26,19 @@ final class OverlayConfirm {
 
     interface Result { void onResult(boolean approved); }
 
+    /** The window that is on screen right now, if any, so it can be taken down from outside. */
+    private static WindowManager currentWm;
+    private static View currentView;
+    private static Runnable currentDeny;
+
     private OverlayConfirm() {}
+
+    /** Called when a task ends or the service dies: nothing may outlive the task on his screen. */
+    static void dismissNow() {
+        Runnable deny = currentDeny;
+        currentDeny = null;
+        if (deny != null) deny.run();
+    }
 
     static void show(final Context ctx, final WindowManager wm, final String title,
                      final String body, final Result cb) {
@@ -75,7 +87,10 @@ final class OverlayConfirm {
         final boolean[] done = new boolean[]{false};
 
         try {
+            dismissNow();                 // never two confirmations stacked
             wm.addView(root, lp);
+            currentWm = wm;
+            currentView = root;
         } catch (Exception e) {
             cb.onResult(false);
             return;
@@ -91,17 +106,20 @@ final class OverlayConfirm {
             @Override public void run() {
                 if (done[0]) return;
                 done[0] = true;
+                currentDeny = null;
                 try { wm.removeView(root); } catch (Exception ignored) { }
                 finish.run();
                 cb.onResult(false);
             }
         };
+        currentDeny = deny;
         handler.postDelayed(deny, VALID_MS);
 
         yes.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (done[0]) return;
                 done[0] = true;
+                currentDeny = null;
                 handler.removeCallbacks(deny);
                 try { wm.removeView(root); } catch (Exception ignored) { }
                 finish.run();
@@ -112,6 +130,7 @@ final class OverlayConfirm {
             @Override public void onClick(View v) {
                 if (done[0]) return;
                 done[0] = true;
+                currentDeny = null;
                 handler.removeCallbacks(deny);
                 try { wm.removeView(root); } catch (Exception ignored) { }
                 finish.run();

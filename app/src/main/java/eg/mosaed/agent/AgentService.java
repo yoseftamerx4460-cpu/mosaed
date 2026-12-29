@@ -86,6 +86,7 @@ public class AgentService extends AccessibilityService {
     @Override public void onInterrupt() { }
 
     @Override public void onDestroy() {
+        OverlayConfirm.dismissNow();
         instance = null;
         worker.shutdownNow();
         super.onDestroy();
@@ -139,6 +140,7 @@ public class AgentService extends AccessibilityService {
     }
 
     private void finishTask() {
+        OverlayConfirm.dismissNow();
         taskActive = false;
         setEventSubscription(false);
         try { stopForeground(true); } catch (Exception ignored) { }
@@ -284,6 +286,7 @@ public class AgentService extends AccessibilityService {
             return false;
         } finally {
             confirmMs += SystemClock.elapsedRealtime() - t0;
+            if (overlayAnswer == null) OverlayConfirm.dismissNow();   // never leave it hanging
         }
         return Boolean.TRUE.equals(overlayAnswer);
     }
