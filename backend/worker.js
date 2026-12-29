@@ -38,6 +38,8 @@ const ACT_SCHEMA = {
   required: ["type"],
 };
 
+const ACT_SCHEMA_FOR_GEMINI = ACT_SCHEMA;
+
 const PLAN_SCHEMA = {
   type: "OBJECT",
   properties: {
@@ -55,6 +57,7 @@ const ACT_RULES = `أنت "مساعد"، وكيل بيشغّل تليفون أن
 قواعد:
 - ردك JSON بس، خطوة واحدة، وبالشكل المطلوب.
 - اختار id موجود في screen بالظبط، وانسخ label بتاعه زي ما هو. لو مش متأكد، ارجع type=refuse.
+- أول خطوة في مهمة بحث جوه تطبيق: لو الشاشة فيها زرار بحث، اضغط عليه بـ tap_text ومعاه id و label. لو الشاشة فيها خانة كتابة، استخدم type_text بالنص المطلوب. متكتبش نص في tap_text.
 - ممنوع أي خطوة دفع أو تحويل أو إرسال أو حذف أو تثبيت أو منح إذن من غير ما تحط في message إنها محتاجة تأكيد.
 - متكررش خطوة موجودة في history بنفس النتيجة؛ لو حصلت وما عملتش حاجة، جرّب حاجة تانية أو ارجع type=refuse.
 - لو خلصت: type=done مع message قصيرة.
@@ -64,7 +67,7 @@ const PLAN_RULES = `أنت بتخطط مهمة لوكيل بيشغّل تليف�
 هتوصلك بيانات JSON فيها command بس.
 ردك JSON بالشكل المطلوب:
 - packages: أسماء الحزم اللي الأمر بيسميها بالاسم لو ذكرها صاحبه (سيبها فاضية لو ما ذكرش تطبيق).
-- actions: أنواع الخطوات المسموحة للمهمة دي من القايمة.
+- actions: أنواع الخطوات المسموحة للمهمة دي، وبس من القايمة دي حرفيًا: open_app, tap_text, type_text, scroll, back, home, wait, say, done, refuse.
 - typed_text: النص اللي هيُكتب بالظبط، لو الأمر فيه "اكتب كذا". غير كده فاضي.
 - query: لو المهمة محتاجة معلومة خارجية (سعر، موعد، نتيجة، معنى) اكتب سؤال بحث قصير. غير كده فاضي.
 متحطش أي حاجة من الشاشة: مفيش شاشة في الخطوة دي أصلاً.`;
@@ -91,6 +94,20 @@ async function timedFetch(url, options, ms) {
   }
 }
 
+/** Small models forget the id, so the Worker finds it from the label it was given. */
+function resolveId(screen, label) {
+  if (!label) return -1;
+  const norm = (x) => String(x || "").toLowerCase()
+    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069\u064B-\u065F\u0640]/g, "")
+    .replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").trim();
+  const want = norm(label);
+  for (const line of String(screen || "").split("\n")) {
+    const m = line.match(/^(\d+)\s+\S\s+"([^"]*)"/);
+    if (m && norm(m[2]) === want) return Number(m[1]);
+  }
+  return -1;
+}
+
 function clip(s, n) {
   const t = String(s == null ? "" : s).replace(/[ \t]+/g, " ").trim();
   return t.length > n ? t.slice(0, n) + "…" : t;
@@ -115,10 +132,18 @@ async function tavily(query, env) {
   return { provider: "tavily", items };
 }
 
+function searchableQuery(q) {
+  return String(q || "")
+    .replace(/^(مين|ايه|إيه|فين|امتى|إمتى|كيف|ازاي|إزاي|ليه|what|who|when|where|why|how)\s+/gi, "")
+    .replace(/[؟?]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 async function wikipedia(query) {
   const lang = /[\u0600-\u06FF]/.test(query) ? "ar" : "en";
   const base = "https://" + lang + ".wikipedia.org/w/api.php";
-  const s = await timedFetch(base + "?action=query&list=search&srsearch=" + encodeURIComponent(query) +
+  const s = await timedFetch(base + "?action=query&list=search&srsearch=" + encodeURIComponent(searchableQuery(query)) +
     "&format=json&srlimit=3", {}, 4000);
   if (!s.ok) throw new Error("wikipedia_" + s.status);
   const sd = await s.json();
@@ -150,6 +175,53 @@ async function searchOnce(query, env) {
 
 // ---------------------------------------------------------------- model
 
+/** Models tried in order, all on the free Workers AI allocation (10,000 neurons/day). */
+const AI_MODELS = [
+  "@cf/mistralai/mistral-small-3.1-24b-instruct",
+  "@cf/meta/llama-3.1-8b-instruct-fp8-fast",
+];
+
+function parseJsonLoose(text) {
+  let t = String(text || "").trim();
+  t = t.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+  const first = t.indexOf("{");
+  const last = t.lastIndexOf("}");
+  if (first < 0 || last <= first) return null;
+  try {
+    return JSON.parse(t.slice(first, last + 1));
+  } catch (e) {
+    return null;
+  }
+}
+
+/**
+ * Workers AI, through the binding on his own Cloudflare account: no key, no card, no tap.
+ * It is only a classifier and a one-step chooser, so a small instruct model is enough.
+ */
+async function askWorkersAI(env, system, data) {
+  const models = env.AI_MODELS ? String(env.AI_MODELS).split(",").map((m) => m.trim()).filter(Boolean) : AI_MODELS;
+  const errors = [];
+  for (const model of models) {
+    try {
+      const res = await env.AI.run(model, {
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: JSON.stringify(data) },
+        ],
+        temperature: 0,
+        max_tokens: 320,
+      });
+      const text = res && (res.response || (res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content));
+      const parsed = parseJsonLoose(text);
+      if (parsed) return { engine: "workers-ai", model, json: parsed };
+      errors.push(model + ":unparsable");
+    } catch (e) {
+      errors.push(model + ":" + String((e && e.message) || e).slice(0, 60));
+    }
+  }
+  throw new Error("workers_ai_failed " + errors.join(" | "));
+}
+
 async function askGemini(env, system, data, schema, maxTokens) {
   const model = env.MODEL || "gemini-3.5-flash-lite";
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" +
@@ -170,11 +242,26 @@ async function askGemini(env, system, data, schema, maxTokens) {
   }, 12000);
   const answer = await res.text();
   if (!res.ok) throw new Error("model_http_" + res.status + ":" + answer.slice(0, 200));
-  const parsed = JSON.parse(answer);
-  const parts = parsed.candidates && parsed.candidates[0] && parsed.candidates[0].content &&
-    parsed.candidates[0].content.parts;
+  const envelope = JSON.parse(answer);
+  const parts = envelope.candidates && envelope.candidates[0] && envelope.candidates[0].content &&
+    envelope.candidates[0].content.parts;
   const text = parts && parts[0] && parts[0].text ? parts[0].text : "";
-  return JSON.parse(text.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim());
+  const parsed = parseJsonLoose(text);
+  if (!parsed) throw new Error("gemini_unparsable");
+  return { engine: "gemini", model, json: parsed };
+}
+
+/** Workers AI first (free, on his account), Gemini only if a key exists. */
+async function askModel(env, system, data) {
+  if (env.AI) {
+    try {
+      return await askWorkersAI(env, system, data);
+    } catch (e) {
+      if (!env.GEMINI_API_KEY) throw e;
+    }
+  }
+  if (env.GEMINI_API_KEY) return await askGemini(env, system, data, ACT_SCHEMA_FOR_GEMINI, 220);
+  throw new Error("no_model_available");
 }
 
 // ---------------------------------------------------------------- routes
@@ -187,11 +274,50 @@ export default {
 
     const url = new URL(request.url);
 
+    if (request.method === "GET" && new URL(request.url).pathname === "/probe") {
+      const q = new URL(request.url).searchParams.get("q") || "افتح قناة كذا";
+      const candidates = String(env.AI_MODELS_PROBE || [
+        "@cf/openai/gpt-oss-20b",
+        "@cf/meta/llama-3.1-8b-instruct-fp8-fast",
+        "@cf/meta/llama-3.1-8b-instruct-awq",
+        "@cf/meta/llama-4-scout-17b-16e-instruct",
+        "@cf/google/gemma-3-12b-it",
+        "@cf/mistralai/mistral-small-3.1-24b-instruct",
+        "@cf/zai-org/glm-4.7-flash",
+        "@cf/ibm-granite/granite-4.0-h-micro",
+      ].join(",")).split(",");
+      const out = [];
+      for (const m of candidates) {
+        const model = m.trim();
+        if (!model) continue;
+        try {
+          const res = await env.AI.run(model, {
+            messages: [
+              { role: "system", content: PLAN_RULES },
+              { role: "user", content: JSON.stringify({ command: q }) },
+            ],
+            temperature: 0,
+            max_tokens: 160,
+          });
+          const text = res && (res.response || (res.choices && res.choices[0] && res.choices[0].message && res.choices[0].message.content));
+          out.push({ model, ok: true, parsed: parseJsonLoose(text), raw: String(text || "").slice(0, 200) });
+        } catch (e) {
+          out.push({ model, ok: false, error: String((e && e.message) || e).slice(0, 120) });
+        }
+      }
+      return json({ query: q, results: out });
+    }
+
     if (request.method === "GET") {
-      return json({ ok: true, model: env.MODEL || "gemini-3.5-flash-lite", search: env.TAVILY_API_KEY ? "tavily" : "wikipedia" });
+      return json({
+        ok: true,
+        engine: env.AI ? "workers-ai" : (env.GEMINI_API_KEY ? "gemini" : "none"),
+        models: env.AI_MODELS ? String(env.AI_MODELS) : AI_MODELS,
+        search: env.TAVILY_API_KEY ? "tavily" : "wikipedia",
+      });
     }
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-    if (!env.GEMINI_API_KEY) return json({ error: "server_missing_key" }, 500);
+    if (!env.AI && !env.GEMINI_API_KEY) return json({ error: "no_model_available" }, 500);
 
     let body;
     try {
@@ -203,21 +329,26 @@ export default {
     if (url.pathname === "/plan") {
       const command = String(body.command || "").slice(0, 500);
       if (!command) return json({ error: "no_command" }, 400);
-      let plan;
+      let answer = { engine: "none", model: "", json: {} };
       try {
-        plan = await askGemini(env, PLAN_RULES, { command }, PLAN_SCHEMA, 200);
+        answer = await askModel(env, PLAN_RULES, { command });
       } catch (e) {
-        return json({ error: "plan_failed", detail: String(e.message || e).slice(0, 200) }, 502);
+        // The plan only carries an optional fact. If the small model cannot produce JSON,
+        // the task still runs: the phone's own router already decided what it may do.
+        return json({ scope: { packages: [], actions: [], typed_text: "" }, engine: "fallback",
+                      plan_error: String(e.message || e).slice(0, 300) });
       }
+      const plan = answer.json || {};
       const scope = {
         packages: Array.isArray(plan.packages) ? plan.packages.slice(0, 5).map((p) => String(p).slice(0, 120)) : [],
         actions: Array.isArray(plan.actions) ? plan.actions.filter((a) => ALLOWED.indexOf(a) !== -1) : [],
         typed_text: String(plan.typed_text || "").slice(0, 300),
       };
       const query = String(plan.query || "").slice(0, 200);
-      if (!query) return json({ scope });
+      if (!query) return json({ scope, engine: answer.engine, model: answer.model });
       const found = await searchOnce(query, env);
-      return json({ scope, query, provider: found.provider, digest: found.digest, search_error: found.error || null });
+      return json({ scope, query, provider: found.provider, digest: found.digest,
+                    search_error: found.error || null, engine: answer.engine, model: answer.model });
     }
 
     if (url.pathname === "/act" || url.pathname === "/") {
@@ -229,12 +360,13 @@ export default {
       const history = Array.isArray(body.history) ? body.history.slice(-4).map((h) => String(h).slice(0, 120)) : [];
       if (!command) return json({ error: "no_command" }, 400);
 
-      let action;
+      let answer;
       try {
-        action = await askGemini(env, ACT_RULES, { command, screen, history }, ACT_SCHEMA, 220);
+        answer = await askModel(env, ACT_RULES, { command, screen, history });
       } catch (e) {
-        return json({ error: "model_failed", detail: String(e.message || e).slice(0, 200) }, 502);
+        return json({ error: "model_failed", detail: String(e.message || e).slice(0, 600) }, 502);
       }
+      const action = answer.json || {};
 
       if (!action || ALLOWED.indexOf(action.type) === -1) {
         return json({ seq, screen_hash: hash, action: { type: "refuse", message: "الخادم رجّع خطوة مش مسموحة" } });
@@ -246,7 +378,11 @@ export default {
       if (action.text) out.text = String(action.text).slice(0, 300);
       if (action.message) out.message = String(action.message).slice(0, 300);
       if (action.ms) out.ms = Math.max(0, Math.min(3000, Number(action.ms) || 800));
-      return json({ seq, screen_hash: hash, action: out, task_id: taskId });
+      if (out.id === undefined && out.label) {
+        const found = resolveId(screen, out.label);
+        if (found >= 0) out.id = found;
+      }
+      return json({ seq, screen_hash: hash, action: out, task_id: taskId, engine: answer.engine, model: answer.model });
     }
 
     return json({ error: "not_found" }, 404);

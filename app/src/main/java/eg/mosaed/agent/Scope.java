@@ -58,6 +58,11 @@ public final class Scope {
         boolean money = SafetyPolicy.looksSensitive(c);
 
         Router.Route route = Router.decide(c);
+        if (route.kind == Router.Kind.SEARCH_IN_APP) {
+            // He named the thing to search for, so typing that name is inside his scope.
+            types.addAll(ALL_TYPES);
+            return new Scope(types, pkgs, route.query, money);
+        }
         if (route.kind == Router.Kind.OPEN_URL) {
             types.add(Action.OPEN_URL);
             types.add(Action.DONE);

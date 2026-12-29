@@ -43,6 +43,13 @@ public class ScopeTest {
         assertFalse(s.allowsPackage("com.google.android.youtube"));
     }
 
+    @Test public void searchingForAChannelAllowsTypingThatName() {
+        Scope s = Scope.fromCommand("افتح قناة MrBeast", pkgs());
+        assertTrue(s.allowsType(Action.TYPE_TEXT));
+        assertTrue(s.allowsTyping("MrBeast"));
+        assertFalse(s.allowsTyping("حاجة تانية"));
+    }
+
     @Test public void moneyInTheCommandIsRemembered() {
         assertTrue(Scope.fromCommand("ابعت رسالة لماما", pkgs()).commandLooksLikeMoney());
         assertFalse(Scope.fromCommand("افتح يوتيوب", pkgs()).commandLooksLikeMoney());
