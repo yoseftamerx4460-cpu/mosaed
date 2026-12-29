@@ -1,11 +1,14 @@
 package eg.mosaed.agent;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
-import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.view.View;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -14,21 +17,29 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.Locale;
 
-/** The trigger. Nothing runs until he taps something here. */
+/** The trigger. Nothing runs until he taps something here, and the microphone closes itself. */
 public class MainActivity extends Activity implements AgentService.Listener {
 
     static final String EXTRA_VOICE = "voice";
-    private static final int REQ_VOICE = 101;
+    private static final int REQ_VOICE_DIALOG = 101;
+    private static final int REQ_MIC = 102;
 
     private TextView status;
     private TextView preview;
+    private TextView banner;
     private EditText command;
     private EditText endpoint;
     private EditText token;
-    private CheckBox wifiOnly;
     private EditText extraBlocked;
+    private CheckBox wifiOnly;
+    private Button btnStopListening;
     private Prefs prefs;
+
+    private SpeechRecognizer recognizer;
+    private boolean listening;
+    private boolean waitingForPermission;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -37,11 +48,13 @@ public class MainActivity extends Activity implements AgentService.Listener {
 
         status = (TextView) findViewById(R.id.status);
         preview = (TextView) findViewById(R.id.preview);
+        banner = (TextView) findViewById(R.id.listeningBanner);
+        btnStopListening = (Button) findViewById(R.id.btnStopListening);
         command = (EditText) findViewById(R.id.command);
         endpoint = (EditText) findViewById(R.id.endpoint);
         token = (EditText) findViewById(R.id.token);
-        wifiOnly = (CheckBox) findViewById(R.id.wifiOnly);
         extraBlocked = (EditText) findViewById(R.id.extraBlocked);
+        wifiOnly = (CheckBox) findViewById(R.id.wifiOnly);
 
         endpoint.setText(prefs.endpoint());
         token.setText(prefs.token());
@@ -54,7 +67,10 @@ public class MainActivity extends Activity implements AgentService.Listener {
             }
         });
         findViewById(R.id.btnVoice).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { listen(); }
+            @Override public void onClick(View v) { startVoice(); }
+        });
+        btnStopListening.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { stopListening("وقفت السماع"); }
         });
         findViewById(R.id.btnRun).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { run(command.getText().toString()); }
@@ -75,7 +91,7 @@ public class MainActivity extends Activity implements AgentService.Listener {
             @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, LogActivity.class)); }
         });
 
-        if (getIntent() != null && getIntent().getBooleanExtra(EXTRA_VOICE, false)) listen();
+        if (getIntent() != null && getIntent().getBooleanExtra(EXTRA_VOICE, false)) startVoice();
     }
 
     @Override protected void onResume() {
@@ -85,8 +101,15 @@ public class MainActivity extends Activity implements AgentService.Listener {
     }
 
     @Override protected void onPause() {
+        // The microphone never outlives the screen he is looking at.
+        stopListening(null);
         AgentService.setListener(null);
         super.onPause();
+    }
+
+    @Override protected void onDestroy() {
+        destroyRecognizer();
+        super.onDestroy();
     }
 
     @Override public void onStatus(final String text) {
@@ -103,28 +126,161 @@ public class MainActivity extends Activity implements AgentService.Listener {
         preview.setText("");
     }
 
-    private void stop() {
-        Intent i = new Intent(this, AgentService.class);
-        i.setAction(AgentService.ACTION_STOP);
-        startService(i);
-        status.setText("وقفت");
-    }
+    // ------------------------------------------------------------ voice
 
-    private void listen() {
+    private void startVoice() {
         if (!accessibilityEnabled()) {
             Toast.makeText(this, R.string.permission_needed, Toast.LENGTH_LONG).show();
             startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
             return;
         }
+        VoicePlan.Path path = VoicePlan.decide(
+                Voice.hasSystemRecognizer(this), Voice.hasInAppRecognizer(this));
+        Toast.makeText(this, VoicePlan.explanation(path), Toast.LENGTH_SHORT).show();
+
+        if (path == VoicePlan.Path.SYSTEM_DIALOG) {
+            try {
+                startActivityForResult(Voice.dialogIntent(), REQ_VOICE_DIALOG);
+                return;
+            } catch (Exception e) {
+                // fall through to the in-app path
+            }
+        }
+        if (path == VoicePlan.Path.IN_APP || Voice.hasInAppRecognizer(this)) {
+            if (!hasMicPermission()) {
+                waitingForPermission = true;
+                requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+                return;
+            }
+            startInAppListening();
+            return;
+        }
+        fallBackToTyping();
+    }
+
+    private boolean hasMicPermission() {
+        return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @Override public void onRequestPermissionsResult(int req, String[] perms, int[] granted) {
+        super.onRequestPermissionsResult(req, perms, granted);
+        if (req != REQ_MIC) return;
+        waitingForPermission = false;
+        if (granted.length > 0 && granted[0] == PackageManager.PERMISSION_GRANTED) {
+            startInAppListening();
+        } else {
+            fallBackToTyping();
+        }
+    }
+
+    private void startInAppListening() {
+        destroyRecognizer();
+        try {
+            recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+        } catch (Exception e) {
+            fallBackToTyping();
+            return;
+        }
+        recognizer.setRecognitionListener(new RecognitionListener() {
+            @Override public void onReadyForSpeech(Bundle params) { }
+            @Override public void onBeginningOfSpeech() { }
+            @Override public void onRmsChanged(float rmsdB) { }
+            @Override public void onBufferReceived(byte[] buffer) { }
+            @Override public void onEndOfSpeech() { }
+            @Override public void onPartialResults(Bundle partial) { }
+            @Override public void onEvent(int type, Bundle params) { }
+
+            @Override public void onError(int error) {
+                stopListening(null);
+                if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                    fallBackToTyping();
+                } else {
+                    fallBackToTyping();
+                }
+            }
+
+            @Override public void onResults(Bundle results) {
+                ArrayList<String> said = results == null ? null
+                        : results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                stopListening(null);
+                if (said == null || said.isEmpty() || said.get(0).trim().isEmpty()) {
+                    fallBackToTyping();
+                    return;
+                }
+                command.setText(said.get(0));
+                run(said.get(0));
+            }
+        });
+
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-EG");
-        i.putExtra(RecognizerIntent.EXTRA_PROMPT, "اتكلم…");
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Voice.LANGUAGE);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, Voice.LANGUAGE);
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
         try {
-            startActivityForResult(i, REQ_VOICE);
+            recognizer.startListening(i);
+            listening = true;
+            showListening(true);
         } catch (Exception e) {
-            Toast.makeText(this, "مفيش برنامج صوت على الجهاز", Toast.LENGTH_LONG).show();
+            stopListening(null);
+            fallBackToTyping();
         }
+    }
+
+    private void stopListening(String message) {
+        if (recognizer != null) {
+            try { recognizer.stopListening(); } catch (Exception ignored) { }
+            try { recognizer.cancel(); } catch (Exception ignored) { }
+        }
+        destroyRecognizer();
+        listening = false;
+        showListening(false);
+        if (message != null) status.setText(message);
+    }
+
+    private void destroyRecognizer() {
+        if (recognizer != null) {
+            try { recognizer.destroy(); } catch (Exception ignored) { }
+            recognizer = null;
+        }
+    }
+
+    private void showListening(boolean on) {
+        banner.setVisibility(on ? View.VISIBLE : View.GONE);
+        btnStopListening.setVisibility(on ? View.VISIBLE : View.GONE);
+    }
+
+    private void fallBackToTyping() {
+        stopListening(null);
+        Toast.makeText(this, R.string.type_instead, Toast.LENGTH_LONG).show();
+        command.requestFocus();
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_VOICE_DIALOG) return;
+        if (res != RESULT_OK || data == null) {
+            fallBackToTyping();
+            return;
+        }
+        ArrayList<String> results = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+        if (results == null || results.isEmpty() || results.get(0).trim().isEmpty()) {
+            fallBackToTyping();
+            return;
+        }
+        String said = results.get(0);
+        command.setText(said);
+        run(said);
+    }
+
+    // ------------------------------------------------------------ tasks
+
+    private void stop() {
+        Intent i = new Intent(this, AgentService.class);
+        i.setAction(AgentService.ACTION_STOP);
+        startService(i);
+        status.setText("وقفت");
     }
 
     private void run(String cmd) {
@@ -140,16 +296,6 @@ public class MainActivity extends Activity implements AgentService.Listener {
         i.setAction(AgentService.ACTION_COMMAND);
         i.putExtra(AgentService.EXTRA_COMMAND, c);
         startService(i);
-    }
-
-    @Override protected void onActivityResult(int req, int res, Intent data) {
-        super.onActivityResult(req, res, data);
-        if (req != REQ_VOICE || res != RESULT_OK || data == null) return;
-        ArrayList<String> results = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
-        if (results == null || results.isEmpty()) return;
-        String said = results.get(0);
-        command.setText(said);
-        run(said);
     }
 
     private boolean accessibilityEnabled() {

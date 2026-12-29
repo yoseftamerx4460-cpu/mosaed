@@ -23,6 +23,24 @@
             android:layout_height="wrap_content"
             android:text="@string/btn_access" />
 
+        <TextView
+            android:id="@+id/listeningBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#CC111111"
+            android:padding="10dp"
+            android:textColor="#FFFFFFFF"
+            android:textStyle="bold"
+            android:visibility="gone"
+            android:text="@string/listening" />
+
+        <Button
+            android:id="@+id/btnStopListening"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone"
+            android:text="@string/btn_stop_listening" />
+
         <Button
             android:id="@+id/btnVoice"
             android:layout_width="match_parent"

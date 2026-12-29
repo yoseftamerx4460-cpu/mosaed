@@ -7,9 +7,23 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Shown only while a task is running, and removed the moment it ends. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Used only when the phone has no speech dialog and we listen in-app instead.
+         Never in the background: the microphone opens on a tap and closes on one utterance. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- The app still installs on a device with no microphone: voice is optional, typing is not. -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- Needed to find an app by its name ("افتح يوتيوب"). Never used to read data. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
+
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="false"

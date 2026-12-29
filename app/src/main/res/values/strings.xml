@@ -11,6 +11,9 @@
     <string name="btn_log">السجل</string>
     <string name="btn_save">حفظ الإعدادات</string>
     <string name="btn_stop">قف</string>
+    <string name="btn_stop_listening">إيقاف السماع</string>
+    <string name="listening">بسمعك… اتكلم مرة واحدة</string>
+    <string name="type_instead">اكتب الأمر هنا</string>
     <string name="label_blocked">تطبيقات محظورة زيادة (بأسماء الباكدج، بينهم فاصلة)</string>
     <string name="hint_blocked">مثال: com.example.app</string>
     <string name="hint_command">اكتب الأمر… مثال: افتح يوتيوب</string>

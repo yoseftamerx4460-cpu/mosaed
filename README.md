@@ -85,8 +85,10 @@ inside it.
 * **Anything else** goes to our own small Worker (`backend/`), which is the only place that
   holds the model key. It returns one action, the phone executes it, sends the new screen,
   and gets the next step. Hard cap: 8 steps.
-* **Voice:** the "اتكلم" button opens the phone's Arabic speech recognizer (`ar-EG`) and runs
-  what it hears.
+* **Voice:** "اتكلم" uses the phone's Arabic speech dialog (`ar-EG`) when there is one, listens
+  in-app for a single utterance when there is not, and falls back to typing when the phone has
+  no recogniser at all. The microphone opens on a tap and closes on the first result or when he
+  leaves the screen. See `docs/voice.md`.
 
 ### What it does not do
 
