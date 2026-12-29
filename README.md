@@ -38,6 +38,9 @@ inside it.
   وأي كود تحقق (4-8 أرقام جنب كلمة «كود» أو «OTP») بيتبدل بـ`####` قبل ما يتبعت.
 * **تطبيقات المتجر والإعدادات:** مش محظورة، بس كل خطوة جواها محتاجة موافقتك.
 * **الوقوف:** في زرار «إيقاف» في الإشعار وزرار «قف» في التطبيق. وأي مهمة بتقف لوحدها بعد 8 خطوات أو 90 ثانية.
+* **بوابة واحدة:** كل خطوة - من الموديل أو من الأمر المحلي - بتعدي على نفس الفحص: مسموح،
+  محتاج تأكيد، أو ممنوع. والتأكيد بيظهر فوق التطبيق نفسه، ولمس بس، وبيسقط لوحده بعد 30 ثانية.
+* **نطاق لكل مهمة:** المسموح بيتحدد من كلامك إنت، والباقي بيطلب موافقتك.
 * **مش بديل عن إنك تراجع.** لو الموديل اختار خطوة غلط شكلها عادي (نتيجة بحث غلط مثلًا)،
   التطبيق مش هيعرف. عشان كده فيه سجل بكل خطوة، وفيه تأكيد قبل أي دفع أو إرسال أو حذف.
 
@@ -104,6 +107,12 @@ inside it.
 Google's policy does not allow an app whose main purpose is general automation of other apps
 through the accessibility API. So this is sideloaded, from GitHub Releases, by him, on his
 phone. That is a deliberate choice, not an oversight.
+
+### The safety model in one line
+
+Every action passes one gate (`Gate.java`), which asks one verdict function (`Policy.java`),
+which applies the allowlist taken from his words (`Scope.java`). A unit test fails the build if
+anything else in the app touches another app. Details: `docs/safety.md`.
 
 ### Build it yourself
 

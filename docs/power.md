@@ -8,17 +8,20 @@
 2. **No timers, no polling, no scheduled work.** The app has no `Handler`, no
    `AlarmManager`, no `JobScheduler`, no `WorkManager`, no `SyncAdapter` and no
    `BroadcastReceiver`. You can check with `grep -rn "Handler\|AlarmManager\|JobScheduler\|WorkManager" app/src`.
-3. **The accessibility service is deaf.** `onServiceConnected` sets `eventTypes = 0`, so
-   Android delivers no accessibility events to it. It cannot be woken by a screen change.
-   The screen is read only inside `runTask()`, on demand.
+3. **Events only during a task.** `eventTypes = 0` when idle; `WINDOW_STATE_CHANGED |
+   WINDOW_CONTENT_CHANGED` from the moment a task starts until the moment it ends, because a
+   stale node cache is a correctness bug. Idle cost stays zero.
 4. **Foreground notification only during a task.** It is created in `startTask()` and
    removed in `finishTask()`. The service returns `START_NOT_STICKY`, so Android will not
    restart it after a kill.
 5. **Text-only, and Wi-Fi only if he wants.** `text_only` is always true on the wire;
    "اتصل بالخادم على الواي فاي بس" stops the model call on mobile data.
-6. **A task cannot run away.** 8 steps maximum and a 90 second cap, then it stops and says so.
-   He can also stop it instantly from the notification or the "قف" button.
-7. **Self-measurement.** Each task records the CPU milliseconds the app used (from
+6. **A task cannot run away.** 8 steps maximum and a 90 second cap of the app's own work -
+   time he spends deciding on a confirmation does not count against it (`TaskClock`). He can
+   also stop it instantly from the notification or the "قف" button.
+7. **The only timer in the app** is the 30 second confirmation window, and it exists only while
+   a confirmation is on screen.
+8. **Self-measurement.** Each task records the CPU milliseconds the app used (from
    `/proc/self/stat`) and shows them in the result line and in the log.
 
 ## Measuring it on his phone

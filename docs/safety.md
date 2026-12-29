@@ -1,27 +1,39 @@
-# What the safety rails actually do
+# How the safety actually works (v0.2)
 
-All of this is code in the app, not a promise in a README.
+The model is not trusted. Every action, wherever it came from, passes the same gate.
 
-| Rail | Where | What it does |
+```
+model or local rules -> Gate.execute()
+                          read screen -> Policy verdict
+                             ALLOW   -> do it
+                             CONFIRM -> overlay on top of the target app -> re-read the screen
+                                        -> refuse if the target changed -> do it
+                             BLOCK   -> nothing happens, and it says why
+```
+
+## The parts, and where they live
+
+| Part | File | What it does |
 | --- | --- | --- |
-| Package blocklist | `SafetyPolicy.isBlockedPackage` | Before any step, the current app's package is checked. If it matches a bank or payment app, the task stops and says so. Matching is by exact name and by fragments (`bank`, `pay`, `wallet`, `cash`, `fawry`, `instapay`, `mada`, `visa`, `mastercard`, ...), so a new bank app is caught by its name. |
-| Approval before money / sending / deleting | `SafetyPolicy.confirmationNeeded` | If the command he said, the step's target, or the element about to be tapped contains money/send/delete words, a full-screen confirm dialog appears. Nothing runs until he taps أوافق. The dialog times out after 60 seconds and counts as "no". |
-| Text only, no pictures | `ScreenText`, `ScreenReader` | The app has no screenshot, no MediaProjection, no bitmap and no image code at all. It sends text and flags only. |
-| One action per step | `ActionParser`, `Action` | Only ten action types exist. Anything else the model returns becomes a refusal. |
-| Second tier: stores and settings | `SafetyPolicy.isSensitivePackage` | Play Store, package installers, permission controller and Settings are not blocked, but every single step inside them needs his tap. Nothing installs or changes a setting quietly. |
-| Passwords never leave | `ScreenText.containsPassword` | If any field on screen is a password field, the whole screen is withheld and the task stops with a reason. A password field's contents are never written into the text at all. |
-| One-time codes are scrubbed | `ScreenText.redactCodes` | A 4-8 digit number on a line that mentions a code, OTP, PIN or verification becomes `####` before anything is sent. |
-| Stop, always | `AgentService.ACTION_STOP` | The running notification has a "إيقاف" button and the app has "قف". It cancels the loop within one step. |
-| Time and step budget | `MAX_STEPS` = 8, `MAX_TASK_MS` = 90s | A task cannot run away, even if the model keeps answering. |
-| His own blocklist | `Prefs.extraBlocked` | He can add any package name in settings; matching is by name and by fragment, on top of the built-in list. |
-| Log he can read | `ActionLog`, `LogActivity` | Every step is appended locally with time, source (local/model), type, target, result and CPU ms. Never uploaded. Long-press in the log clears it. |
-| No key on the phone | `Backend`, `backend/worker.js` | The phone posts to our Worker; the key is a Worker secret. |
+| One gate | `Gate.java` | The only file in the app that calls `performAction` or opens another app. A unit test fails the build if either appears anywhere else. |
+| One verdict | `Policy.java` | ALLOW / CONFIRM / BLOCK. Pure Java, unit-tested. |
+| Per-task allowlist | `Scope.java` | Taken from his words alone: which action types, which apps, and the exact text he is allowed to type. Anything outside it needs a tap. |
+| Hard blocklist | `SafetyPolicy.java` | Banks and payment apps: refused outright, no approval offered. His own package is refused too, so the app can never read its own screen (which holds the app token). |
+| Second tier | `SafetyPolicy.isSensitivePackage` | Play Store, installers, permission controller, Settings: allowed, but every single step needs his tap. |
+| Confirmation | `OverlayConfirm.java` | Drawn over the target app with `TYPE_ACCESSIBILITY_OVERLAY`, touch only, ignores touches passing through another window, denies itself after 30 seconds. |
+| Stale target | `Gate.execute` | After he approves, the screen is read again. If the hash or the label of the button changed, the action is refused and logged as `stale`. |
+| Passwords | `ScreenModel`, `Policy` | A password field is never sent (shown as `••••`) and typing into one is blocked. |
+| One-time codes | `TextNorm` | 4-8 digit runs on a line about a code become `####`, Arabic-Indic digits included (`٤٨٣٩٢٠`). A code sitting alone in its own node is caught too. |
+| Binding | `ScreenModel`, `ActionParser` | Every answer carries `seq`, `screen_hash` and the node `label`. The phone executes only if all three still match the screen in front of him. |
+| No-effect detection | `Gate.changed` | `performAction` returning true is not proof. The screen must actually change within 2.5s, otherwise the step is logged `no_effect` and the same step twice stops the task. |
+| Budget | `TaskClock`, `ScreenBudget` | 8 steps, 90 seconds of our own work (his confirmation time does not count), 60 nodes and 3500 characters per screen. |
+| Log | `ActionLog` | Every step, with the scope, the verdict and the result, on the phone only. |
 
-What it does not do:
+## What it still cannot do
 
-* It cannot stop a step the model got wrong but that looks harmless (tapping the wrong
-  search result, for example). It is a careful assistant, not a guarantee.
-* It cannot read apps that refuse accessibility (many games, some banking apps, some
-  apps with `FLAG_SECURE`). It will say it found nothing rather than guess.
-* The keyword gate is a filter, not understanding. An unusual phrasing of a payment can
-  slip past the words list; the package blocklist is the harder wall behind it.
+* It cannot guarantee a correct choice of button: an unlabelled or misleadingly labelled
+  control can still be tapped if it is inside the scope. That is why unknown buttons and
+  money/send/delete words always ask.
+* It cannot read apps that block accessibility, and it says so instead of guessing.
+* The allowlist comes from his words, so a vague command ("اعمل اللي محتاج") produces a wide
+  scope. It is still bounded by the blocklist, the sensitive tier and the confirmation rules.

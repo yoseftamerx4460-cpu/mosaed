@@ -56,9 +56,11 @@ public final class SafetyPolicy {
             "فلوس", "رصيد", "بطاقة", "كارت", "فيزا", "محفظة", "فودافون كاش", "كاش",
             "ارسال", "إرسال", "ابعت", "أبعت", "ابعث", "رسالة", "مسج", "واتساب",
             "امسح", "احذف", "حذف", "الغي", "ألغي", "اشترك", "باقة", "تمويل", "قرض",
+            "موافق", "تأكيد", "تاكيد", "متابعة", "متابعه", "تثبيت", "منح", "سماح",
             "pay", "payment", "purchase", "buy", "checkout", "transfer", "send",
             "delete", "remove", "subscribe", "unsubscribe", "wallet", "balance",
-            "invoice", "donate"
+            "invoice", "donate", "confirm", "install", "uninstall", "grant", "allow",
+            "publish", "share", "post", "call"
     );
 
     public static boolean isBlockedPackage(String pkg) {

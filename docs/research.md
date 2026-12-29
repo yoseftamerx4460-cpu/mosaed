@@ -23,6 +23,16 @@ contract or its safety rails changes.
 * **No background research.** A lookup only happens inside an active task, inside the task's
   time budget. Nothing runs between tasks.
 
+## Where it happens now (v0.2)
+
+The lookup moved to the planning step: `POST /plan {command}` runs before any screen leaves the
+phone, returns the scope and, if a fact is needed, one digest. That way the search never sees
+the screen and on-screen text can never steer it.
+
+One provider, chosen by configuration, not a chain: Tavily if `TAVILY_API_KEY` is set (3
+results, 300 characters each, 800 total, 4 second timeout), otherwise Wikipedia as the free
+floor with the same budget.
+
 ## Providers, in order, all free
 
 | Order | Provider | Needs | Free limit |

@@ -42,7 +42,8 @@ Two honest options, neither built yet:
    transcribe the Arabic, return the text. Works on any phone. The cost: his voice leaves the
    phone, which breaks the "text only, nothing but text" posture and would need its own switch
    and its own warning.
-2. **A small offline Arabic model inside the APK** (Vosk-style, tens of MB). Nothing leaves the
-   phone, but the download is large for a 3 GB Go device and accuracy is modest.
+2. **A small offline Arabic model inside the APK.** Nothing leaves the phone, but the smallest
+   general Arabic model in Vosk's list is 318 MB, which is not realistic on a 3 GB Go device,
+   and accuracy would be modest. This is not a viable default.
 
 That is a decision for him, not a default.

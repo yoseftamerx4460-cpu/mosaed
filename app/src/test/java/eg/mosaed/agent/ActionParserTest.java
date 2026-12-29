@@ -7,16 +7,22 @@ import org.junit.Test;
 
 public class ActionParserTest {
 
-    @Test public void readsNestedAction() {
-        Action a = ActionParser.parse("{\"action\":{\"type\":\"open_app\",\"app\":\"يوتيوب\"},\"say\":\"تمام\"}");
-        assertEquals(Action.OPEN_APP, a.type);
-        assertEquals("يوتيوب", a.app);
+    @Test public void readsAWholeReplyWithSeqHashAndNode() {
+        String body = "{\"seq\":7,\"screen_hash\":\"ab12cd34\","
+                + "\"action\":{\"type\":\"tap_text\",\"id\":4,\"label\":\"بحث\"}}";
+        ActionParser.Reply r = ActionParser.parseReply(body);
+        assertEquals(7, r.seq);
+        assertEquals("ab12cd34", r.screenHash);
+        assertEquals(Action.TAP_TEXT, r.action.type);
+        assertEquals(4, r.action.id);
+        assertEquals("بحث", r.action.label);
     }
 
-    @Test public void readsFlatAction() {
-        Action a = ActionParser.parse("{\"type\":\"tap_text\",\"text\":\"بحث\"}");
-        assertEquals(Action.TAP_TEXT, a.type);
-        assertEquals("بحث", a.text);
+    @Test public void typingKeepsTheNodeItWasBoundTo() {
+        ActionParser.Reply r = ActionParser.parseReply(
+                "{\"seq\":2,\"screen_hash\":\"x\",\"action\":{\"type\":\"type_text\",\"id\":9,\"label\":\"بحث\",\"text\":\"قطط\"}}");
+        assertEquals(9, r.action.id);
+        assertEquals("قطط", r.action.text);
     }
 
     @Test public void unknownTypeBecomesRefusal() {
@@ -26,8 +32,7 @@ public class ActionParserTest {
     }
 
     @Test public void brokenJsonBecomesRefusal() {
-        Action a = ActionParser.parse("not json at all");
-        assertEquals(Action.REFUSE, a.type);
+        assertEquals(Action.REFUSE, ActionParser.parse("not json").type);
     }
 
     @Test public void clampsWait() {
@@ -37,7 +42,11 @@ public class ActionParserTest {
     }
 
     @Test public void keepsArabicTextIntact() {
-        Action a = ActionParser.parse("{\"type\":\"type_text\",\"text\":\"مرحبا يا يوسف\"}");
-        assertEquals("مرحبا يا يوسف", a.text);
+        assertEquals("مرحبا يا يوسف", ActionParser.parse("{\"type\":\"type_text\",\"text\":\"مرحبا يا يوسف\"}").text);
+    }
+
+    @Test public void missingSeqIsFlaggedNotGuessed() {
+        assertEquals(-1, ActionParser.parseReply("{\"action\":{\"type\":\"done\"}}").seq);
+        assertEquals("", ActionParser.parseReply("{\"action\":{\"type\":\"done\"}}").screenHash);
     }
 }
