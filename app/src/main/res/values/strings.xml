@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">مساعد</string>
+    <string name="service_description">مساعد بيقرا نص الشاشة وقت المهمة بس، وينفذ أمر واحد في كل خطوة. بيقف تمامًا أول ما المهمة تخلص. مش بيقرا شاشة في الخلفية ومش بيشوف صور.</string>
+    <string name="log_title">سجل الخطوات</string>
+    <string name="status_ready">جاهز</string>
+    <string name="status_no_service">إذن خدمة الوصول مش متشغّل</string>
+    <string name="btn_voice">اتكلم</string>
+    <string name="btn_run">نفّذ</string>
+    <string name="btn_access">تشغيل إذن خدمة الوصول</string>
+    <string name="btn_log">السجل</string>
+    <string name="btn_save">حفظ الإعدادات</string>
+    <string name="hint_command">اكتب الأمر… مثال: افتح يوتيوب</string>
+    <string name="hint_endpoint">عنوان الخادم (اختياري)</string>
+    <string name="hint_token">مفتاح التطبيق (اختياري)</string>
+    <string name="label_endpoint">الخادم</string>
+    <string name="label_token">مفتاح التطبيق</string>
+    <string name="label_wifi_only">اتصل بالخادم على الواي فاي بس</string>
+    <string name="label_screen_text">نص الشاشة اللي هيتبعت (معاينة)</string>
+    <string name="confirm_title">تأكيد مطلوب</string>
+    <string name="confirm_yes">أوافق</string>
+    <string name="confirm_no">ألغِ</string>
+    <string name="notif_channel">المهمة شغالة</string>
+    <string name="notif_title">مساعد شغال</string>
+    <string name="notif_text">بيقرا الشاشة وينفذ الأمر. هيقف أول ما يخلص.</string>
+    <string name="permission_needed">شغّل إذن خدمة الوصول الأول من الإعدادات</string>
+</resources>

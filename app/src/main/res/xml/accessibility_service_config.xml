@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Mosaed accessibility service.
+
+  Deliberately narrow:
+  * No accessibilityEventTypes: the system sends us nothing, so nothing wakes us up
+    when a screen changes. We look at the screen only when a task is running.
+  * No canRequestEnhancedWebAccessibility, no flags for extra window access.
+  * canPerformGestures is false: we never draw or swipe with raw gestures.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRetrieveWindowContent="true"
+    android:canPerformGestures="false"
+    android:description="@string/service_description"
+    android:notificationTimeout="100" />

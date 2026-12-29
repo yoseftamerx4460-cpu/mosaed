@@ -1,0 +1,74 @@
+package eg.mosaed.agent;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** One step. The model (or the local rules) may only ask for one of these. */
+public final class Action {
+
+    public static final String OPEN_APP = "open_app";
+    public static final String TAP_TEXT = "tap_text";
+    public static final String TYPE_TEXT = "type_text";
+    public static final String SCROLL = "scroll";
+    public static final String BACK = "back";
+    public static final String HOME = "home";
+    public static final String WAIT = "wait";
+    public static final String SAY = "say";
+    public static final String DONE = "done";
+    public static final String REFUSE = "refuse";
+
+    public final String type;
+    public final String app;     // open_app
+    public final String text;    // tap_text / type_text
+    public final String message; // say / refuse / done
+    public final int ms;         // wait
+
+    private Action(String type, String app, String text, String message, int ms) {
+        this.type = type;
+        this.app = app == null ? "" : app;
+        this.text = text == null ? "" : text;
+        this.message = message == null ? "" : message;
+        this.ms = ms;
+    }
+
+    public static Action openApp(String name) { return new Action(OPEN_APP, name, "", "", 0); }
+    public static Action tapText(String t) { return new Action(TAP_TEXT, "", t, "", 0); }
+    public static Action typeText(String t) { return new Action(TYPE_TEXT, "", t, "", 0); }
+    public static Action scroll() { return new Action(SCROLL, "", "", "", 0); }
+    public static Action back() { return new Action(BACK, "", "", "", 0); }
+    public static Action home() { return new Action(HOME, "", "", "", 0); }
+    public static Action wait(int ms) { return new Action(WAIT, "", "", "", ms); }
+    public static Action say(String m) { return new Action(SAY, "", "", m, 0); }
+    public static Action done(String m) { return new Action(DONE, "", "", m, 0); }
+    public static Action refuse(String m) { return new Action(REFUSE, "", "", m, 0); }
+
+    public static boolean isKnownType(String t) {
+        return OPEN_APP.equals(t) || TAP_TEXT.equals(t) || TYPE_TEXT.equals(t) || SCROLL.equals(t)
+                || BACK.equals(t) || HOME.equals(t) || WAIT.equals(t) || SAY.equals(t)
+                || DONE.equals(t) || REFUSE.equals(t);
+    }
+
+    /** The words this action will act on. Used by the safety checks. */
+    public String targetWords() {
+        return (app + " " + text + " " + message).trim();
+    }
+
+    public Map<String, Object> toMap() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("type", type);
+        if (!app.isEmpty()) m.put("app", app);
+        if (!text.isEmpty()) m.put("text", text);
+        if (!message.isEmpty()) m.put("message", message);
+        if (ms > 0) m.put("ms", ms);
+        return m;
+    }
+
+    @Override
+    public String toString() {
+        StringBuilder b = new StringBuilder(type);
+        if (!app.isEmpty()) b.append(" app=").append(app);
+        if (!text.isEmpty()) b.append(" text=").append(text);
+        if (!message.isEmpty()) b.append(" message=").append(message);
+        return b.toString();
+    }
+}

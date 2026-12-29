@@ -1,0 +1,118 @@
+# مساعد · Mosaed
+
+تطبيق أندرويد بيفهم أوامر مصرية وينفذها على التليفون نفسه: يفتح تطبيق، يدوس على زرار،
+يكتب، ينزل في الشاشة. الكود كله هنا، مفتوح، ومفيش أي مفتاح جواه.
+
+An Android assistant that carries out Egyptian-Arabic commands on the phone itself: open an
+app, tap a labelled button, type, scroll. The whole thing is here, in the open, with no key
+inside it.
+
+**الحالة / Status:** v0.1.0 - the loop works for local commands with no network
+("افتح يوتيوب", "اضغط بحث", "اكتب ..."), and for anything else through our own backend.
+
+---
+
+## بالعربي
+
+### بيعمل إيه دلوقتي
+
+* **أوامر محلية بدون إنترنت:** `افتح <تطبيق>` · `اضغط <نص>` · `اكتب <نص>` · `انزل` · `اطلع` ·
+  `ارجع` · `الرئيسية` · `بطل`. دي بتتنفذ على التليفون من غير أي اتصال.
+* **أي أمر تاني** بيروح لخادمنا (Worker صغير إحنا كاتبينه في `backend/`)، والخادم هو الوحيد
+  اللي شايل مفتاح الموديل. بيرجع خطوة واحدة، التطبيق ينفذها، وبعدها يبعت الشاشة الجديدة
+  وياخد الخطوة اللي بعدها. أقصى عدد خطوات 8.
+* **إدخال بالصوت:** زرار «اتكلم» بيفتح محرك الكلام العربي في التليفون (`ar-EG`)، وبعدها
+  بينفذ اللي اتقال.
+
+### مش بيعمل إيه
+
+* **مش بيصوّر الشاشة.** مفيش كود لتصوير الشاشة ولا صور خالص في التطبيق. بيبعت نص بس.
+* **مش بيشتغل جوه تطبيقات البنوك والدفع.** فيه قايمة محظورة بالكود، ولما التطبيق الحالي
+  يكون واحد منها المهمة بتقف وبتقول كده.
+* **مش بيشتغل في التطبيقات اللي بتمنع قراءة الشاشة** (ألعاب كثيرة، بعض تطبيقات البنوك،
+  وأي تطبيق بيستخدم `FLAG_SECURE`). في الحالة دي بيقول «مش لاقي» ومش بيخمّن.
+* **مش بديل عن إنك تراجع.** لو الموديل اختار خطوة غلط شكلها عادي (نتيجة بحث غلط مثلًا)،
+  التطبيق مش هيعرف. عشان كده فيه سجل بكل خطوة، وفيه تأكيد قبل أي دفع أو إرسال أو حذف.
+
+### الأذونات - كل واحد ليه إيه
+
+| الإذن | ليه |
+| --- | --- |
+| **خدمة الوصول (Accessibility)** | هي الحاجة الوحيدة اللي بتخلي التطبيق يقدر يقرا نص الشاشة ويدوس زرار. من غيرها التطبيق مش بيعمل حاجة. **وقت المهمة بس** - الخدمة مضبوطة إنها تستقبل صفر أحداث من النظام، فمفيش حاجة بتصحّيها. |
+| **الإنترنت** | عشان يبعت الأمر ونص الشاشة لخادمنا وياخد الخطوة الجاية. |
+| **حالة الشبكة** | عشان خيار «الواي فاي بس» يشتغل. |
+| **خدمة في المقدمة (Foreground service)** | إشعار واحد بيظهر وقت المهمة بس، وبيتشال أول ما تخلص. |
+| **QUERY_ALL_PACKAGES** | عشان يلاقي التطبيق باسمه («افتح يوتيوب»). مش بيقرا أي بيانات من التطبيقات. |
+
+مفيش إذن كاميرا، ولا ميكروفون دائم، ولا إذن كتابة على التخزين، ولا حساب.
+
+### التركيب
+
+1. نزّل الـ APK من صفحة Releases في الريبو ده.
+2. ثبّته (هيطلب منك تسمح بالتركيب من مصدر غير معروف - التطبيق مش على Play، شوف تحت).
+3. افتح «مساعد» → اضغط «تشغيل إذن خدمة الوصول» → دوّر على «مساعد» في القايمة → شغّله.
+4. اكتب `افتح يوتيوب` واضغط نفّذ. المفروض يفتح يوتيوب من غير إنترنت ومن غير مفتاح.
+
+### الخادم (اختياري للأوامر المحلية، مطلوب لأي أمر تاني)
+
+شوف `backend/README.md`. باختصار: تعمل Worker على Cloudflare (مجاني)، تحط
+`GEMINI_API_KEY` و`APP_TOKEN` كأسرار، وتكتب في التطبيق عنوان الخادم ونفس `APP_TOKEN`.
+
+### البطارية
+
+مفيش استماع دايم، مفيش مؤقتات، مفيش مهام مجدولة، مفيش إشعارات غير وقت المهمة. التفاصيل
+والقياس في `docs/power.md`.
+
+---
+
+## In English
+
+### What it does now
+
+* **Local commands, no network:** `افتح <app>` · `اضغط <text>` · `اكتب <text>` · `انزل` ·
+  `اطلع` · `ارجع` · `الرئيسية` · `بطل`.
+* **Anything else** goes to our own small Worker (`backend/`), which is the only place that
+  holds the model key. It returns one action, the phone executes it, sends the new screen,
+  and gets the next step. Hard cap: 8 steps.
+* **Voice:** the "اتكلم" button opens the phone's Arabic speech recognizer (`ar-EG`) and runs
+  what it hears.
+
+### What it does not do
+
+* **No screenshots.** There is no screen-capture code and no image code in the app. Text only.
+* **It refuses banking and payment apps** by package name, and says so.
+* **It cannot read apps that block accessibility** (many games, some banking apps,
+  `FLAG_SECURE`). It says it found nothing instead of guessing.
+* **It is not a guarantee.** A wrong-but-harmless step can still happen. That is why there
+  is a local log of every step and a confirmation before anything pays, sends or deletes.
+
+### Why it is not on Google Play
+
+Google's policy does not allow an app whose main purpose is general automation of other apps
+through the accessibility API. So this is sideloaded, from GitHub Releases, by him, on his
+phone. That is a deliberate choice, not an oversight.
+
+### Build it yourself
+
+Two ways, both in this repo:
+
+```bash
+./gradlew testDebugUnitTest   # 25 unit tests: safety rules, action parsing, screen text, HTTP contract
+./gradlew assembleDebug       # app/build/outputs/apk/debug/app-debug.apk
+```
+
+or push a tag and let `.github/workflows/build.yml` build it on GitHub's machines and attach
+the APK to the Release (`git tag v0.1.0 && git push --tags`).
+
+### Layout
+
+```
+app/src/main/java/eg/mosaed/agent/   the app
+app/src/test/java/eg/mosaed/agent/   unit tests (run on a normal computer)
+backend/worker.js                    the only place a model key lives
+docs/                                architecture, safety, power
+```
+
+### Licence
+
+MIT. Read it, change it, keep the notice.
