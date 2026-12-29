@@ -16,7 +16,9 @@
    restart it after a kill.
 5. **Text-only, and Wi-Fi only if he wants.** `text_only` is always true on the wire;
    "اتصل بالخادم على الواي فاي بس" stops the model call on mobile data.
-6. **Self-measurement.** Each task records the CPU milliseconds the app used (from
+6. **A task cannot run away.** 8 steps maximum and a 90 second cap, then it stops and says so.
+   He can also stop it instantly from the notification or the "قف" button.
+7. **Self-measurement.** Each task records the CPU milliseconds the app used (from
    `/proc/self/stat`) and shows them in the result line and in the log.
 
 ## Measuring it on his phone

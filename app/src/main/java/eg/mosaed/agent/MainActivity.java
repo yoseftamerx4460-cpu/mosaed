@@ -27,6 +27,7 @@ public class MainActivity extends Activity implements AgentService.Listener {
     private EditText endpoint;
     private EditText token;
     private CheckBox wifiOnly;
+    private EditText extraBlocked;
     private Prefs prefs;
 
     @Override protected void onCreate(Bundle state) {
@@ -40,10 +41,12 @@ public class MainActivity extends Activity implements AgentService.Listener {
         endpoint = (EditText) findViewById(R.id.endpoint);
         token = (EditText) findViewById(R.id.token);
         wifiOnly = (CheckBox) findViewById(R.id.wifiOnly);
+        extraBlocked = (EditText) findViewById(R.id.extraBlocked);
 
         endpoint.setText(prefs.endpoint());
         token.setText(prefs.token());
         wifiOnly.setChecked(prefs.wifiOnly());
+        extraBlocked.setText(prefs.extraBlocked());
 
         findViewById(R.id.btnAccess).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -56,11 +59,15 @@ public class MainActivity extends Activity implements AgentService.Listener {
         findViewById(R.id.btnRun).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { run(command.getText().toString()); }
         });
+        findViewById(R.id.btnStop).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { stop(); }
+        });
         findViewById(R.id.btnSave).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 prefs.setEndpoint(endpoint.getText().toString());
                 prefs.setToken(token.getText().toString());
                 prefs.setWifiOnly(wifiOnly.isChecked());
+                prefs.setExtraBlocked(extraBlocked.getText().toString());
                 Toast.makeText(MainActivity.this, "اتحفظ", Toast.LENGTH_SHORT).show();
             }
         });
@@ -94,6 +101,13 @@ public class MainActivity extends Activity implements AgentService.Listener {
         boolean on = accessibilityEnabled();
         status.setText(on ? getString(R.string.status_ready) : getString(R.string.status_no_service));
         preview.setText("");
+    }
+
+    private void stop() {
+        Intent i = new Intent(this, AgentService.class);
+        i.setAction(AgentService.ACTION_STOP);
+        startService(i);
+        status.setText("وقفت");
     }
 
     private void listen() {

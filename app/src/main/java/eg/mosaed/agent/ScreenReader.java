@@ -25,12 +25,13 @@ final class ScreenReader {
         boolean clickable = node.isClickable();
         boolean editable = node.isEditable();
         boolean scrollable = node.isScrollable();
+        boolean password = node.isPassword();
         if (text != null || desc != null || clickable || editable) {
             out.add(new ScreenText.Node(
                     text == null ? "" : text.toString(),
                     desc == null ? "" : desc.toString(),
                     cls == null ? "" : cls.toString(),
-                    clickable, editable, scrollable));
+                    clickable, editable, scrollable, password));
         }
         int count = node.getChildCount();
         for (int i = 0; i < count; i++) {

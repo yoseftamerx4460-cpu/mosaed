@@ -22,6 +22,9 @@ final class Prefs {
     boolean wifiOnly() { return p.getBoolean("wifi_only", false); }
     void setWifiOnly(boolean v) { p.edit().putBoolean("wifi_only", v).apply(); }
 
+    String extraBlocked() { return p.getString("extra_blocked", "").trim(); }
+    void setExtraBlocked(String v) { p.edit().putString("extra_blocked", v == null ? "" : v.trim()).apply(); }
+
     /** Text-only is not a setting. The app has no screenshot code at all. */
     static boolean textOnly() { return true; }
 }

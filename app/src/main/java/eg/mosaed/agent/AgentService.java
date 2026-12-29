@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.app.Notification;
 import android.app.NotificationChannel;
+import android.app.PendingIntent;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
@@ -39,10 +40,12 @@ public class AgentService extends AccessibilityService {
 
     public static final String ACTION_COMMAND = "eg.mosaed.agent.COMMAND";
     public static final String EXTRA_COMMAND = "command";
+    public static final String ACTION_STOP = "eg.mosaed.agent.STOP";
 
     private static final String CHANNEL_ID = "task";
     private static final int NOTIFICATION_ID = 42;
     private static final int MAX_STEPS = 8;
+    private static final long MAX_TASK_MS = 90_000L;
 
     /** MainActivity listens here so it never has to poll. */
     public interface Listener { void onStatus(String text); }
@@ -57,6 +60,8 @@ public class AgentService extends AccessibilityService {
     private volatile CountDownLatch approvalLatch;
     private volatile Boolean approvalResult;
     private volatile boolean taskActive;
+    private volatile boolean cancelled;
+    private volatile long taskStartedAt;
 
     // ---------------------------------------------------------------- lifecycle
 
@@ -87,6 +92,12 @@ public class AgentService extends AccessibilityService {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            cancelled = true;
+            ActionLog.append(this, "task", "stop", "", "he pressed stop", 0);
+            publish("وقفت");
+            return START_NOT_STICKY;
+        }
         if (intent != null && ACTION_COMMAND.equals(intent.getAction())) {
             String command = intent.getStringExtra(EXTRA_COMMAND);
             if (command != null && !command.trim().isEmpty()) startTask(command.trim());
@@ -99,6 +110,8 @@ public class AgentService extends AccessibilityService {
     private void startTask(final String command) {
         if (taskActive) { publish("في مهمة شغالة بالفعل"); return; }
         taskActive = true;
+        cancelled = false;
+        taskStartedAt = System.currentTimeMillis();
         showRunningNotification(command);
         worker.execute(new Runnable() {
             @Override public void run() {
@@ -148,12 +161,21 @@ public class AgentService extends AccessibilityService {
             return "الإعدادات بتقول اشتغل على الواي فاي بس، والواي فاي مش متوصل";
         }
         String last = "مش عارف أكمل";
+        String extraBlocked = prefs.extraBlocked();
         for (int step = 0; step < MAX_STEPS; step++) {
+            if (stopRequested()) return "وقفت";
             AccessibilityNodeInfo root = getRootInActiveWindow();
             String pkg = root == null ? "" : String.valueOf(root.getPackageName());
-            if (SafetyPolicy.isBlockedPackage(pkg)) return SafetyPolicy.blockedReason(pkg);
+            if (SafetyPolicy.isBlockedPackage(pkg, extraBlocked)) return SafetyPolicy.blockedReason(pkg);
+            if (SafetyPolicy.isSensitivePackage(pkg) && !askApproval(SafetyPolicy.sensitiveReason(pkg))) {
+                return "وقفت: " + pkg + " محتاج موافقة لكل خطوة";
+            }
 
-            String screen = ScreenText.format(ScreenReader.collect(root));
+            java.util.List<ScreenText.Node> nodes = ScreenReader.collect(root);
+            if (ScreenText.containsPassword(nodes)) {
+                return "الشاشة فيها خانة كلمة سر، مش هبعت أي حاجة منها";
+            }
+            String screen = ScreenText.format(nodes);
             publish("الشاشة اللي هتتبعت (نص بس):\n" + preview(screen));
             Action action = ActionParser.parse(Backend.ask(prefs, command, screen));
             ActionLog.append(this, "model", action.type, action.targetWords(), "asked", 0);
@@ -213,6 +235,10 @@ public class AgentService extends AccessibilityService {
         if (Action.SAY.equals(a.type)) return a.message;
         if (Action.DONE.equals(a.type)) return a.message.isEmpty() ? "خلصت" : a.message;
         return a.message.isEmpty() ? "مش هعمل كده" : a.message;
+    }
+
+    private boolean stopRequested() {
+        return cancelled || (taskStartedAt > 0 && System.currentTimeMillis() - taskStartedAt > MAX_TASK_MS);
     }
 
     private void sleep(int ms) {
@@ -280,6 +306,12 @@ public class AgentService extends AccessibilityService {
                 .setContentTitle("مساعد شغال")
                 .setContentText(command)
                 .setOngoing(true);
+        Intent stopIntent = new Intent(this, AgentService.class);
+        stopIntent.setAction(ACTION_STOP);
+        int piFlags = Build.VERSION.SDK_INT >= 23
+                ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                : PendingIntent.FLAG_UPDATE_CURRENT;
+        b.addAction(0, "إيقاف", PendingIntent.getService(this, 1, stopIntent, piFlags));
         startForeground(NOTIFICATION_ID, b.build());
     }
 
