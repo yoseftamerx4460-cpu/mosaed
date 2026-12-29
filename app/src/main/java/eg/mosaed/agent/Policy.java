@@ -28,6 +28,16 @@ public final class Policy {
         if (SafetyPolicy.isBlockedPackage(pkg, extraBlocked)) return V.BLOCK;
         if (passwordField && Action.TYPE_TEXT.equals(a.type)) return V.BLOCK;
 
+        if (Action.OPEN_URL.equals(a.type)) {
+            if (!scope.allowsType(Action.OPEN_URL)) return V.CONFIRM;
+            return scope.commandLooksLikeMoney() ? V.CONFIRM : V.ALLOW;
+        }
+
+        if (Action.OPEN_URL.equals(a.type)) {
+            if (!scope.allowsType(Action.OPEN_URL)) return V.CONFIRM;
+            return scope.commandLooksLikeMoney() ? V.CONFIRM : V.ALLOW;
+        }
+
         if (Action.OPEN_APP.equals(a.type)) {
             String target = a.app;
             if (SafetyPolicy.isBlockedPackage(target, extraBlocked)) return V.BLOCK;
@@ -51,19 +61,14 @@ public final class Policy {
     }
 
     /** A sentence he can read, for the confirmation window. */
-    public static String explain(Action a, String pkg, String label) {
-        StringBuilder b = new StringBuilder();
-        if (Action.OPEN_APP.equals(a.type)) {
-            b.append("هفتح تطبيق ").append(a.app);
-            return b.toString();                     // the app is already named; no second line
-        }
-        else if (Action.TAP_TEXT.equals(a.type)) b.append("هدوس على: ").append(label.isEmpty() ? a.text : label);
-        else if (Action.TYPE_TEXT.equals(a.type)) b.append("هكتب: ").append(a.text);
-        else if (Action.SCROLL.equals(a.type)) b.append("هنزل في الشاشة");
-        else if (Action.BACK.equals(a.type)) b.append("هرجع لورا");
-        else if (Action.HOME.equals(a.type)) b.append("هروح للشاشة الرئيسية");
-        else b.append(a.type);
-        if (!pkg.isEmpty()) b.append("\nالتطبيق: ").append(pkg);
-        return b.toString();
+    public static String explain(Action a, String appName, String label) {
+        if (Action.OPEN_APP.equals(a.type)) return L10n.t("confirm_open_app", a.app);
+        if (Action.OPEN_URL.equals(a.type)) return a.text;
+        if (Action.TAP_TEXT.equals(a.type)) return L10n.t("confirm_tap", label.isEmpty() ? a.text : label, appName);
+        if (Action.TYPE_TEXT.equals(a.type)) return L10n.t("confirm_type", a.text);
+        if (Action.SCROLL.equals(a.type)) return L10n.t("confirm_scroll");
+        if (Action.BACK.equals(a.type)) return L10n.t("confirm_back");
+        if (Action.HOME.equals(a.type)) return L10n.t("confirm_home");
+        return a.type;
     }
 }

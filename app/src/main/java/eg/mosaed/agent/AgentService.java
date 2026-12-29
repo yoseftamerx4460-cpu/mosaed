@@ -80,7 +80,7 @@ public class AgentService extends AccessibilityService {
             @Override public boolean ask(String title, String body) { return askOverlay(title, body); }
         });
         ActionLog.append(this, "service", "ready", "", "connected, events off", 0);
-        publish("جاهز");
+        publish(L10n.t("ready"));
     }
 
     @Override public void onAccessibilityEvent(AccessibilityEvent event) {
@@ -100,7 +100,7 @@ public class AgentService extends AccessibilityService {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
             cancelled = true;
             ActionLog.append(this, "task", "stop", "", "he pressed stop", 0);
-            publish("وقفت");
+            publish(L10n.t("stopped"));
             return START_NOT_STICKY;
         }
         if (intent != null && ACTION_COMMAND.equals(intent.getAction())) {
@@ -126,7 +126,7 @@ public class AgentService extends AccessibilityService {
     // ---------------------------------------------------------------- task
 
     private void startTask(final String command) {
-        if (taskActive) { publish("في مهمة شغالة بالفعل"); return; }
+        if (taskActive) { publish(L10n.t("task_running")); return; }
         taskActive = true;
         cancelled = false;
         confirmMs = 0;
@@ -157,19 +157,12 @@ public class AgentService extends AccessibilityService {
         String outcome;
         try {
             Prefs prefs = Prefs.get(this);
+            L10n.setLang(prefs.lang());
             Scope scope = scopeFor(command);
             ActionLog.append(this, "task", "scope", command, scope.describe(), 0);
-
-            Action local = LocalRules.decide(command);
-            if (local != null) {
-                Gate.Outcome o = gate.execute(local, scope, prefs.extraBlocked());
-                ActionLog.append(this, "local", local.type, local.targetWords(), o.status + " " + o.detail, 0);
-                outcome = o.detail.isEmpty() ? o.status : o.detail;
-            } else {
-                outcome = runModelLoop(command, scope, prefs);
-            }
+            outcome = dispatch(command, scope, prefs);
         } catch (Exception e) {
-            outcome = "حصل خطأ: " + e.getMessage();
+            outcome = L10n.t("failed", e.getMessage());
         }
         long used = cpuStart < 0 ? -1 : CpuMeter.selfCpuMs() - cpuStart;
         ActionLog.append(this, "task", "end", command, outcome, used);
@@ -179,12 +172,48 @@ public class AgentService extends AccessibilityService {
         Tts.speak(this, outcome);
     }
 
+    /** Three intents, and nothing invented: app, website, or a search inside an app. */
+    private String dispatch(String command, Scope scope, Prefs prefs) throws Exception {
+        Action local = LocalRules.decide(command);
+        if (local != null) {
+            Gate.Outcome o = gate.execute(local, scope, prefs.extraBlocked());
+            ActionLog.append(this, "local", local.type, local.targetWords(), o.status + " " + o.detail, 0);
+            return o.detail.isEmpty() ? o.status : o.detail;
+        }
+        Router.Route route = Router.decide(command);
+        ActionLog.append(this, "route", route.kind.name(), route.target + " " + route.query, "", 0);
+        switch (route.kind) {
+            case OPEN_APP: {
+                if (gate.resolveApp(route.target) == null) return L10n.t("no_app", route.target);
+                Gate.Outcome o = gate.execute(Action.openApp(route.target), scope, prefs.extraBlocked());
+                return o.detail.isEmpty() ? o.status : o.detail;
+            }
+            case OPEN_URL: {
+                Gate.Outcome o = gate.execute(Action.openUrl(route.target), scope, prefs.extraBlocked());
+                return o.detail.isEmpty() ? o.status : o.detail;
+            }
+            case SEARCH_IN_APP: {
+                if (prefs.endpoint().isEmpty()) return L10n.t("search_needs_server");
+                String appName = route.app.isEmpty() ? "يوتيوب" : route.app;
+                Gate.Outcome opened = gate.execute(Action.openApp(appName), scope, prefs.extraBlocked());
+                ActionLog.append(this, "open", Action.OPEN_APP, appName, opened.status + " " + opened.detail, 0);
+                sleep(1500);
+                return runModelLoop(command, scope, prefs);
+            }
+            default:
+                return L10n.t("not_understood");
+        }
+    }
+
     /** The allowlist comes from his words alone. */
     private Scope scopeFor(String command) {
         Set<String> named = new LinkedHashSet<>();
-        Action local = LocalRules.decide(command);
-        if (local != null && Action.OPEN_APP.equals(local.type)) {
-            String pkg = gate.resolveApp(local.app);
+        Router.Route route = Router.decide(command);
+        String appName = "";
+        if (route.kind == Router.Kind.OPEN_APP) appName = route.target;
+        if (route.kind == Router.Kind.SEARCH_IN_APP) appName = route.app.isEmpty() ? "يوتيوب" : route.app;
+        if (!appName.isEmpty()) {
+            String pkg = gate.resolveApp(appName);
             if (pkg != null) named.add(pkg);
         }
         return Scope.fromCommand(command, named);
@@ -192,10 +221,10 @@ public class AgentService extends AccessibilityService {
 
     private String runModelLoop(String command, Scope scope, Prefs prefs) throws Exception {
         if (prefs.endpoint().isEmpty()) {
-            return "مفيش خادم متظبط، فالأوامر اللي محتاجة فهم مش هتشتغل. حط عنوان الخادم في الإعدادات، أو استخدم أمر بسيط زي: افتح يوتيوب";
+            return L10n.t("no_server");
         }
         if (prefs.wifiOnly() && !onWifi()) {
-            return "الإعدادات بتقول اشتغل على الواي فاي بس، والواي فاي مش متوصل دلوقتي";
+            return L10n.t("wifi_only");
         }
 
         String taskId = UUID.randomUUID().toString();
@@ -204,7 +233,7 @@ public class AgentService extends AccessibilityService {
         String lastKey = "";
         int repeats = 0;
         int seq = 0;
-        String last = "مش عارف أكمل، فوقفت";
+        String last = L10n.t("gave_up");
 
         // Plan first: the scope and, if needed, one researched fact - before any screen leaves.
         try {
@@ -212,7 +241,7 @@ public class AgentService extends AccessibilityService {
             String digest = MiniJson.str(MiniJson.parseObject(planBody), "digest");
             if (!digest.isEmpty()) {
                 ActionLog.append(this, "plan", "lookup", command, digest, 0);
-                publish("ببحث عن المعلومة اللي محتاجها الأول");
+                publish(L10n.t("searching"));
             }
         } catch (Exception e) {
             ActionLog.append(this, "plan", "skip", command, "plan failed: " + e.getMessage(), 0);
@@ -221,12 +250,12 @@ public class AgentService extends AccessibilityService {
         for (int step = 0; step < MAX_STEPS; step++) {
             if (stopped(started)) return "وقفت";
             ScreenModel.Snapshot s = ScreenModel.read(this);
-            if (s.pkg.isEmpty()) return "مش قادر أقرا الشاشة";
-            if (s.pkg.equals(getPackageName())) return "روح للتطبيق اللي عايز أشتغل فيه الأول";
+            if (s.pkg.isEmpty()) return L10n.t("cant_read_screen");
+            if (s.pkg.equals(getPackageName())) return L10n.t("own_screen");
             if (SafetyPolicy.isBlockedPackage(s.pkg, prefs.extraBlocked())) {
                 return SafetyPolicy.blockedReason(s.pkg);
             }
-            if (s.truncated) publish("الشاشة فيها عناصر كتير، هشتغل على أهمها");
+            if (s.truncated) publish(L10n.t("screen_truncated"));
 
             seq++;
             String body = Backend.act(prefs, taskId, seq, s.hash, command, history, s.text);
@@ -234,12 +263,12 @@ public class AgentService extends AccessibilityService {
 
             if (reply.seq != seq || !reply.screenHash.equals(s.hash)) {
                 ActionLog.append(this, "model", "stale", "", "seq/hash mismatch", 0);
-                return "الرد مش مطابق للشاشة اللي قدامي، فوقفت";
+                return L10n.t("model_stale_reply");
             }
             Action a = reply.action;
             if (a.id >= 0 && !s.hasLabel(a.id, a.label)) {
                 ActionLog.append(this, "model", a.type, a.targetWords(), "label mismatch", 0);
-                return "الموديل أشار لعنصر مش موجود على الشاشة، فوقفت";
+                return L10n.t("model_bad_node");
             }
 
             Gate.Outcome o = gate.execute(a, scope, prefs.extraBlocked());
@@ -253,7 +282,7 @@ public class AgentService extends AccessibilityService {
             last = o.detail.isEmpty() ? o.status : o.detail;
 
             if ("blocked".equals(o.status) || "denied".equals(o.status) || "stale".equals(o.status)) break;
-            if (repeats >= 1) { last = "نفس الخطوة ما عملتش حاجة مرتين، فوقفت"; break; }
+            if (repeats >= 1) { last = L10n.t("repeated_no_effect"); break; }
             if (Action.DONE.equals(a.type) || Action.REFUSE.equals(a.type) || Action.SAY.equals(a.type)) break;
             sleep(300);
         }

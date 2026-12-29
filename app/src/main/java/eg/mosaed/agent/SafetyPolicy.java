@@ -97,7 +97,7 @@ public final class SafetyPolicy {
     }
 
     public static String blockedReason(String pkg) {
-        return "التطبيق " + pkg + " محظور في مساعد (بنك أو دفع). مش هلمس الشاشة دي.";
+        return L10n.t("blocked_package", pkg);
     }
 
     public static String sensitiveReason(String pkg) {

@@ -1,41 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">مساعد</string>
-    <string name="service_description">مساعد بيقرا نص الشاشة وقت المهمة بس، وينفذ أمر واحد في كل خطوة. بيقف تمامًا أول ما المهمة تخلص. مش بيقرا شاشة في الخلفية ومش بيشوف صور.</string>
-    <string name="log_title">سجل الخطوات</string>
-    <string name="status_ready">جاهز</string>
-    <string name="status_no_service">إذن خدمة الوصول مش متشغّل</string>
-    <string name="btn_voice">اتكلم</string>
-    <string name="btn_run">نفّذ</string>
-    <string name="btn_access">تشغيل إذن خدمة الوصول</string>
-    <string name="btn_log">السجل</string>
-    <string name="btn_save">حفظ الإعدادات</string>
-    <string name="btn_stop">قف</string>
-    <string name="btn_stop_listening">إيقاف السماع</string>
-    <string name="listening">بسمعك… اتكلم مرة واحدة</string>
-    <string name="type_instead">اكتب الأمر هنا</string>
-    <string name="limits_title">مساعد مش بيعمل إيه، وليه</string>
-    <string name="limits_body">• تطبيقات البنوك والدفع: مرفوضة تمامًا، ومفيش موافقة تفتحها. عشان الفلوس مش حاجة نغلط فيها.
-• شاشات كلمات السر: لو الشاشة فيها خانة كلمة سر، مساعد بيوقف ومش بيبعت حاجة منها، ومش بيكتب جواها.
-• التطبيقات اللي بتمنع قراءة الشاشة (ألعاب كثيرة وبعض تطبيقات البنوك): مساعد مش هيشوف حاجة، هيقولك مش لاقي ومش هيخمّن.
-• أكواد التحقق: بتتبدل بـ#### قبل ما تتبعت، حتى لو بالأرقام العربي.
-• أي دفع أو إرسال أو حذف أو تثبيت: بيقف ويطلب موافقتك بلمسة، ولمدة 30 ثانية بس.
-• مساعد مش بيصوّر الشاشة خالص، ولا بيسمع غير لما تدوس «اتكلم».
-• محتاج «إذن خدمة الوصول» شغال، ومن غيره مش بيعمل حاجة.</string>
-    <string name="label_blocked">تطبيقات محظورة زيادة (بأسماء الباكدج، بينهم فاصلة)</string>
-    <string name="hint_blocked">مثال: com.example.app</string>
-    <string name="hint_command">اكتب الأمر… مثال: افتح يوتيوب</string>
-    <string name="hint_endpoint">عنوان الخادم (اختياري)</string>
-    <string name="hint_token">مفتاح التطبيق (اختياري)</string>
-    <string name="label_endpoint">الخادم</string>
-    <string name="label_token">مفتاح التطبيق</string>
-    <string name="label_wifi_only">اتصل بالخادم على الواي فاي بس</string>
-    <string name="label_screen_text">نص الشاشة اللي هيتبعت (معاينة)</string>
-    <string name="confirm_title">تأكيد مطلوب</string>
-    <string name="confirm_yes">أوافق</string>
-    <string name="confirm_no">ألغِ</string>
-    <string name="notif_channel">المهمة شغالة</string>
-    <string name="notif_title">مساعد شغال</string>
-    <string name="notif_text">بيقرا الشاشة وينفذ الأمر. هيقف أول ما يخلص.</string>
-    <string name="permission_needed">شغّل إذن خدمة الوصول الأول من الإعدادات</string>
+    <string name="app_name">Mosaed</string>
+    <string name="service_description">Mosaed reads the text of the screen only while a task is running, and does one step at a time. It stops the moment the task ends. It never reads the screen in the background and never takes pictures.</string>
+    <string name="log_title">Action log</string>
+    <string name="status_ready">Ready</string>
+    <string name="status_no_service">Accessibility permission is off</string>
+    <string name="btn_voice">Speak</string>
+    <string name="btn_run">Run</string>
+    <string name="btn_access">Turn on the accessibility permission</string>
+    <string name="btn_log">Log</string>
+    <string name="btn_save">Save settings</string>
+    <string name="btn_stop">Stop</string>
+    <string name="btn_stop_listening">Stop listening</string>
+    <string name="btn_lang">العربية</string>
+    <string name="listening">Listening… say it once</string>
+    <string name="type_instead">Type the command here</string>
+    <string name="hint_command">Type a command… e.g. open youtube</string>
+    <string name="hint_endpoint">Server address (optional)</string>
+    <string name="hint_token">App token (optional)</string>
+    <string name="label_endpoint">Server</string>
+    <string name="label_token">App token</string>
+    <string name="label_wifi_only">Only call the server on Wi-Fi</string>
+    <string name="label_blocked">Extra blocked apps (package names, comma separated)</string>
+    <string name="hint_blocked">e.g. com.example.app</string>
+    <string name="label_screen_text">Screen text that will be sent (preview)</string>
+    <string name="confirm_title">Confirm</string>
+    <string name="confirm_yes">Approve</string>
+    <string name="confirm_no">Cancel</string>
+    <string name="notif_channel">Task running</string>
+    <string name="notif_title">Mosaed is working</string>
+    <string name="notif_text">Reading the screen and running the command. It stops when the task ends.</string>
+    <string name="permission_needed">Turn on the accessibility permission first</string>
+    <string name="limits_title">What Mosaed does not do, and why</string>
+    <string name="limits_body">• Banking and payment apps: refused outright, and no approval can open them. Money is not something to guess about.
+• Password screens: if the screen has a password field, Mosaed stops, sends nothing from that screen, and never types in it.
+• Apps that block screen reading (many games, some banking apps): Mosaed sees nothing, says it cannot find it, and does not guess.
+• Verification codes: replaced with #### before anything is sent, Arabic digits included.
+• Any payment, send, delete or install: it stops and asks for one tap, valid for 30 seconds only.
+• Mosaed never takes screenshots, and never listens until you press Speak.
+• It needs the accessibility permission to do anything at all.</string>
 </resources>

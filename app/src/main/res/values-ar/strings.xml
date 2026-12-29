@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">مساعد</string>
+    <string name="service_description">مساعد بيقرا نص الشاشة وقت المهمة بس، وينفذ أمر واحد في كل خطوة. بيقف تمامًا أول ما المهمة تخلص. مش بيقرا شاشة في الخلفية ومش بيشوف صور.</string>
+    <string name="log_title">سجل الخطوات</string>
+    <string name="status_ready">جاهز</string>
+    <string name="status_no_service">إذن خدمة الوصول مش متشغّل</string>
+    <string name="btn_voice">اتكلم</string>
+    <string name="btn_run">نفّذ</string>
+    <string name="btn_access">تشغيل إذن خدمة الوصول</string>
+    <string name="btn_log">السجل</string>
+    <string name="btn_save">حفظ الإعدادات</string>
+    <string name="btn_stop">قف</string>
+    <string name="btn_stop_listening">إيقاف السماع</string>
+    <string name="btn_lang">English</string>
+    <string name="listening">بسمعك… اتكلم مرة واحدة</string>
+    <string name="type_instead">اكتب الأمر هنا</string>
+    <string name="hint_command">اكتب الأمر… مثال: افتح يوتيوب</string>
+    <string name="hint_endpoint">عنوان الخادم (اختياري)</string>
+    <string name="hint_token">مفتاح التطبيق (اختياري)</string>
+    <string name="label_endpoint">الخادم</string>
+    <string name="label_token">مفتاح التطبيق</string>
+    <string name="label_wifi_only">اتصل بالخادم على الواي فاي بس</string>
+    <string name="label_blocked">تطبيقات محظورة زيادة (بأسماء الباكدج، بينهم فاصلة)</string>
+    <string name="hint_blocked">مثال: com.example.app</string>
+    <string name="label_screen_text">نص الشاشة اللي هيتبعت (معاينة)</string>
+    <string name="confirm_title">تأكيد مطلوب</string>
+    <string name="confirm_yes">أوافق</string>
+    <string name="confirm_no">ألغِ</string>
+    <string name="notif_channel">المهمة شغالة</string>
+    <string name="notif_title">مساعد شغال</string>
+    <string name="notif_text">بيقرا الشاشة وينفذ الأمر. هيقف أول ما يخلص.</string>
+    <string name="permission_needed">شغّل إذن خدمة الوصول الأول من الإعدادات</string>
+    <string name="limits_title">مساعد مش بيعمل إيه، وليه</string>
+    <string name="limits_body">• تطبيقات البنوك والدفع: مرفوضة تمامًا، ومفيش موافقة تفتحها. عشان الفلوس مش حاجة نغلط فيها.
+• شاشات كلمات السر: لو الشاشة فيها خانة كلمة سر، مساعد بيوقف ومش بيبعت حاجة منها، ومش بيكتب جواها.
+• التطبيقات اللي بتمنع قراءة الشاشة (ألعاب كثيرة وبعض تطبيقات البنوك): مساعد مش هيشوف حاجة، هيقولك مش لاقي ومش هيخمّن.
+• أكواد التحقق: بتتبدل بـ#### قبل ما تتبعت، حتى لو بالأرقام العربي.
+• أي دفع أو إرسال أو حذف أو تثبيت: بيقف ويطلب موافقتك بلمسة، ولمدة 30 ثانية بس.
+• مساعد مش بيصوّر الشاشة خالص، ولا بيسمع غير لما تدوس «اتكلم».
+• محتاج «إذن خدمة الوصول» شغال، ومن غيره مش بيعمل حاجة.</string>
+</resources>

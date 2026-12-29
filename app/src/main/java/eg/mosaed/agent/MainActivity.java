@@ -42,6 +42,22 @@ public class MainActivity extends Activity implements AgentService.Listener {
     private boolean listening;
     private boolean waitingForPermission;
 
+    @Override protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(wrap(base));
+    }
+
+    /** Per-app language: English by default, Arabic on the switch. */
+    static android.content.Context wrap(android.content.Context base) {
+        String lang = base.getSharedPreferences("mosaed", MODE_PRIVATE).getString("lang", "en");
+        java.util.Locale locale = new java.util.Locale("ar".equals(lang) ? "ar" : "en");
+        java.util.Locale.setDefault(locale);
+        android.content.res.Configuration c =
+                new android.content.res.Configuration(base.getResources().getConfiguration());
+        c.setLocale(locale);
+        c.setLayoutDirection(locale);
+        return base.createConfigurationContext(c);
+    }
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.activity_main);
@@ -91,6 +107,13 @@ public class MainActivity extends Activity implements AgentService.Listener {
         });
         findViewById(R.id.btnLog).setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, LogActivity.class)); }
+        });
+        findViewById(R.id.btnLang).setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean arabicNow = "ar".equals(prefs.lang());
+                prefs.setLang(arabicNow ? "en" : "ar");
+                recreate();
+            }
         });
 
         if (getIntent() != null && getIntent().getBooleanExtra(EXTRA_VOICE, false)) startVoice();

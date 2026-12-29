@@ -11,6 +11,10 @@ public class LogActivity extends Activity {
 
     private TextView view;
 
+    @Override protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(MainActivity.wrap(base));
+    }
+
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         ScrollView scroll = new ScrollView(this);

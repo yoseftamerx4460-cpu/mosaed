@@ -7,6 +7,7 @@ import java.util.Map;
 public final class Action {
 
     public static final String OPEN_APP = "open_app";
+    public static final String OPEN_URL = "open_url";
     public static final String TAP_TEXT = "tap_text";
     public static final String TYPE_TEXT = "type_text";
     public static final String SCROLL = "scroll";
@@ -36,6 +37,7 @@ public final class Action {
     }
 
     public static Action openApp(String name) { return new Action(OPEN_APP, name, "", "", 0, -1, ""); }
+    public static Action openUrl(String url) { return new Action(OPEN_URL, "", url, "", 0, -1, ""); }
     public static Action tapText(String t) { return new Action(TAP_TEXT, "", t, "", 0, -1, ""); }
     public static Action tapNode(int id, String label) { return new Action(TAP_TEXT, "", label, "", 0, id, label); }
     public static Action typeText(String t) { return new Action(TYPE_TEXT, "", t, "", 0, -1, ""); }
@@ -49,7 +51,7 @@ public final class Action {
     public static Action refuse(String m) { return new Action(REFUSE, "", "", m, 0, -1, ""); }
 
     public static boolean isKnownType(String t) {
-        return OPEN_APP.equals(t) || TAP_TEXT.equals(t) || TYPE_TEXT.equals(t) || SCROLL.equals(t)
+        return OPEN_APP.equals(t) || OPEN_URL.equals(t) || TAP_TEXT.equals(t) || TYPE_TEXT.equals(t) || SCROLL.equals(t)
                 || BACK.equals(t) || HOME.equals(t) || WAIT.equals(t) || SAY.equals(t)
                 || DONE.equals(t) || REFUSE.equals(t);
     }

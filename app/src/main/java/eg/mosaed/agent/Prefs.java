@@ -19,6 +19,9 @@ final class Prefs {
     String token() { return p.getString("token", "").trim(); }
     void setToken(String v) { p.edit().putString("token", v == null ? "" : v.trim()).apply(); }
 
+    String lang() { return p.getString("lang", "en"); }
+    void setLang(String v) { p.edit().putString("lang", v == null ? "en" : v).apply(); }
+
     boolean wifiOnly() { return p.getBoolean("wifi_only", false); }
     void setWifiOnly(boolean v) { p.edit().putBoolean("wifi_only", v).apply(); }
 

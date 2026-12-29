@@ -21,6 +21,7 @@ public final class Scope {
     static {
         Set<String> t = new LinkedHashSet<>();
         t.add(Action.OPEN_APP);
+        t.add(Action.OPEN_URL);
         t.add(Action.TAP_TEXT);
         t.add(Action.TYPE_TEXT);
         t.add(Action.SCROLL);
@@ -56,6 +57,13 @@ public final class Scope {
         String typed = "";
         boolean money = SafetyPolicy.looksSensitive(c);
 
+        Router.Route route = Router.decide(c);
+        if (route.kind == Router.Kind.OPEN_URL) {
+            types.add(Action.OPEN_URL);
+            types.add(Action.DONE);
+            types.add(Action.REFUSE);
+            return new Scope(types, pkgs, "", money);
+        }
         Action local = LocalRules.decide(c);
         if (local != null) {
             // He asked for one concrete thing: allow that thing, and nothing else.

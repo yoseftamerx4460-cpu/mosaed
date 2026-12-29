@@ -42,12 +42,13 @@ final class Gate {
     }
 
     Outcome execute(Action a, Scope scope, String extraBlocked) {
-        if (a == null) return new Outcome("failed", "مفيش خطوة");
+        if (a == null) return new Outcome("failed", L10n.t("nothing_to_do"));
 
         ScreenModel.Snapshot s = ScreenModel.read(svc);
-        if (s.pkg.isEmpty()) return new Outcome("blocked", "مش قادر أقرا الشاشة");
-        if (s.pkg.equals(svc.getPackageName()) && !Action.OPEN_APP.equals(a.type)) {
-            return new Outcome("blocked", "مش هقرا شاشة مساعد نفسه. روح للتطبيق التاني الأول.");
+        if (s.pkg.isEmpty()) return new Outcome("blocked", L10n.t("cant_read_screen"));
+        if (s.pkg.equals(svc.getPackageName()) && !Action.OPEN_APP.equals(a.type)
+                && !Action.OPEN_URL.equals(a.type)) {
+            return new Outcome("blocked", L10n.t("own_screen"));
         }
 
         String label = labelFor(a, s);
@@ -59,17 +60,17 @@ final class Gate {
 
         Policy.V v = Policy.verdict(a, s.pkg, label, scope, extraBlocked, svc.getPackageName(), passwordField);
         if (v == Policy.V.BLOCK) {
-            String why = passwordField ? "دي خانة كلمة سر، ومش هكتب فيها"
+            String why = passwordField ? L10n.t("password_field")
                     : SafetyPolicy.isBlockedPackage(s.pkg, extraBlocked) ? SafetyPolicy.blockedReason(s.pkg)
-                    : "الخطوة دي ممنوعة";
+                    : L10n.t("denied");
             return new Outcome("blocked", why);
         }
         if (v == Policy.V.CONFIRM) {
-            boolean ok = approver.ask("تأكيد مطلوب", Policy.explain(a, appName(s.pkg), label));
-            if (!ok) return new Outcome("denied", "اتلغى");
+            boolean ok = approver.ask(L10n.t("confirm_title"), Policy.explain(a, appName(s.pkg), label));
+            if (!ok) return new Outcome("denied", L10n.t("denied"));
             ScreenModel.Snapshot now = ScreenModel.read(svc);
-            if (!now.hash.equals(s.hash)) return new Outcome("stale", "الشاشة اتغيرت، مش هنفذ");
-            if (!sameTarget(a, s, now)) return new Outcome("stale", "الهدف اتغير، مش هنفذ");
+            if (!now.hash.equals(s.hash)) return new Outcome("stale", L10n.t("stale_screen"));
+            if (!sameTarget(a, s, now)) return new Outcome("stale", L10n.t("stale_target"));
             s = now;
         }
         return doIt(a, s);
@@ -80,51 +81,59 @@ final class Gate {
     private Outcome doIt(Action a, ScreenModel.Snapshot s) {
         String before = s.hash;
         try {
+            if (Action.OPEN_URL.equals(a.type)) {
+                String url = a.text.trim();
+                if (!url.matches("(?i)^https?://.*")) url = "https://" + url;
+                Intent view = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url));
+                view.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                svc.startActivity(view);
+                return new Outcome("ok", L10n.t("opened_url"));
+            }
             if (Action.OPEN_APP.equals(a.type)) {
                 String pkg = resolveApp(a.app);
-                if (pkg == null) return new Outcome("failed", "مش لاقي تطبيق اسمه " + a.app);
+                if (pkg == null) return new Outcome("failed", L10n.t("no_app", a.app));
                 Intent launch = svc.getPackageManager().getLaunchIntentForPackage(pkg);
-                if (launch == null) return new Outcome("failed", "مش عارف أفتح " + a.app);
+                if (launch == null) return new Outcome("failed", L10n.t("cant_open", a.app));
                 launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 svc.startActivity(launch);
-                return new Outcome("ok", "فتحت " + a.app);
+                return new Outcome("ok", L10n.t("opened", a.app));
             }
             if (Action.TAP_TEXT.equals(a.type)) {
                 AccessibilityNodeInfo hit = targetNode(a, s) == null ? null : targetNode(a, s).info;
                 if (hit == null) hit = findByLabel(s, a.text);
                 if (hit == null) hit = findByLabel(s, a.label);
-                if (hit == null) return new Outcome("failed", "مش لاقي حاجة اسمها " + (a.label.isEmpty() ? a.text : a.label));
+                if (hit == null) return new Outcome("failed", L10n.t("no_element", a.label.isEmpty() ? a.text : a.label));
                 AccessibilityNodeInfo clickable = clickableAncestor(hit);
-                if (clickable == null) return new Outcome("failed", "العنصر مش قابل للضغط");
+                if (clickable == null) return new Outcome("failed", L10n.t("not_clickable"));
                 boolean ok = clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-                if (!ok) return new Outcome("failed", "الضغط على العنصر فشل");
-                return changed(before) ? new Outcome("ok", "دوست") : new Outcome("no_effect", "دوست والشاشة ما اتغيرتش");
+                if (!ok) return new Outcome("failed", L10n.t("click_failed"));
+                return changed(before) ? new Outcome("ok", L10n.t("clicked")) : new Outcome("no_effect", L10n.t("click_no_effect"));
             }
             if (Action.TYPE_TEXT.equals(a.type)) {
                 ScreenModel.Node target = targetNode(a, s);
                 AccessibilityNodeInfo field = target != null ? target.info : findEditable(s);
-                if (field == null) return new Outcome("failed", "مفيش خانة كتابة ظاهرة على الشاشة");
-                if (field.isPassword()) return new Outcome("blocked", "دي خانة كلمة سر، ومش هكتب فيها");
+                if (field == null) return new Outcome("failed", L10n.t("no_field"));
+                if (field.isPassword()) return new Outcome("blocked", L10n.t("password_field"));
                 Bundle args = new Bundle();
                 args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, a.text);
                 boolean ok = field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
-                if (!ok) return new Outcome("failed", "الكتابة في الخانة فشلت");
-                return changed(before) ? new Outcome("ok", "كتبت") : new Outcome("no_effect", "كتبت والشاشة ما اتغيرتش");
+                if (!ok) return new Outcome("failed", L10n.t("type_failed"));
+                return changed(before) ? new Outcome("ok", L10n.t("typed")) : new Outcome("no_effect", L10n.t("type_no_effect"));
             }
             if (Action.SCROLL.equals(a.type)) {
                 AccessibilityNodeInfo scrollable = findScrollable(s);
-                if (scrollable == null) return new Outcome("failed", "الشاشة دي مفيش فيها حاجة تتنزل");
+                if (scrollable == null) return new Outcome("failed", L10n.t("nothing_to_scroll"));
                 scrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
-                return changed(before) ? new Outcome("ok", "نزلت") : new Outcome("no_effect", "النزول ما عملش حاجة");
+                return changed(before) ? new Outcome("ok", L10n.t("scrolled")) : new Outcome("no_effect", L10n.t("scroll_no_effect"));
             }
-            if (Action.BACK.equals(a.type)) { svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); return new Outcome("ok", "رجعت"); }
-            if (Action.HOME.equals(a.type)) { svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME); return new Outcome("ok", "روحت للرئيسية"); }
-            if (Action.WAIT.equals(a.type)) { sleep(a.ms); return new Outcome("ok", "استنيت"); }
+            if (Action.BACK.equals(a.type)) { svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); return new Outcome("ok", L10n.t("went_back")); }
+            if (Action.HOME.equals(a.type)) { svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME); return new Outcome("ok", L10n.t("went_home")); }
+            if (Action.WAIT.equals(a.type)) { sleep(a.ms); return new Outcome("ok", L10n.t("waited")); }
             if (Action.SAY.equals(a.type) || Action.DONE.equals(a.type)) return new Outcome("ok", a.message);
-            if (Action.REFUSE.equals(a.type)) return new Outcome("blocked", a.message.isEmpty() ? "مش هعمل الخطوة دي" : a.message);
-            return new Outcome("failed", "خطوة مش معروفة، فوقفت");
+            if (Action.REFUSE.equals(a.type)) return new Outcome("blocked", a.message.isEmpty() ? L10n.t("denied") : a.message);
+            return new Outcome("failed", L10n.t("unknown_action"));
         } catch (Exception e) {
-            return new Outcome("failed", "خطأ: " + e.getMessage());
+            return new Outcome("failed", L10n.t("failed", e.getMessage()));
         }
     }
 

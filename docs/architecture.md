@@ -9,7 +9,8 @@ MainActivity --startService(COMMAND)--> AgentService
                           events on (WINDOW_STATE + CONTENT_CHANGED)
                           foreground notification on
                                           |
-                          1. Scope from his words alone
+                          1. Route from his words alone: app / website / search-in-app / unknown
+                             (Router.java), then Scope from the same words
                           2. POST /plan {command}  -> scope + maybe one researched fact
                                           |            (no screen has left the phone yet)
                           3. loop, at most 8 steps:

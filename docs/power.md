@@ -24,6 +24,13 @@
 8. **Self-measurement.** Each task records the CPU milliseconds the app used (from
    `/proc/self/stat`) and shows them in the result line and in the log.
 
+## What the CPU line means
+
+The line after a task ("Processor time for that task: N ms") is that task's CPU only, from
+`/proc/self/stat`. It is not idle cost. Idle cost is zero by construction: no timers, no jobs,
+no receivers, no event subscription. `BackgroundWorkTest` enforces the first three and the
+event rule as a build-time test.
+
 ## Measuring it on his phone
 
 ```bash

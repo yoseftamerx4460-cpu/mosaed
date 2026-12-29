@@ -7,8 +7,34 @@ An Android assistant that carries out Egyptian-Arabic commands on the phone itse
 app, tap a labelled button, type, scroll. The whole thing is here, in the open, with no key
 inside it.
 
-**الحالة / Status:** v0.2.1 - the loop works for local commands with no network
+**الحالة / Status:** v0.3.0 - the loop works for local commands with no network
 ("افتح يوتيوب", "اضغط بحث", "اكتب ..."), and for anything else through our own backend.
+
+---
+
+## Three things, and nothing invented
+
+Mosaed does exactly three things:
+
+1. **Open an installed app** - "open YouTube", "افتح جوجل".
+2. **Open a website** - "open youtube.com", "افتح موقع google.com".
+3. **Search inside an app for a named thing** - "open channel MrBeast", "افتح قناة محمد صلاح",
+   "شغل أغنية كذا". That is a model task: it opens the app and searches for what he named.
+
+Anything else says so plainly. A command that names a channel, a video or a song is never
+treated as an app lookup, so "no app by that name" can no longer happen for those.
+
+The interface is English first; the switch at the top turns it into Arabic, and the choice is
+remembered.
+
+## What the number on the screen means
+
+After a task the app shows one line: "Processor time for that task: N ms". That is the CPU
+time this app used **during that task only**, measured from the phone's own counters. It is not
+idle drain and it is not a background cost: when no task is running there is no timer, no
+scheduled job, no receiver and no accessibility event subscription, so the idle figure is zero.
+A unit test (`BackgroundWorkTest`) fails the build if anything periodic is ever added. The full
+per-step detail, including the CPU of every task, is in the log.
 
 ---
 
